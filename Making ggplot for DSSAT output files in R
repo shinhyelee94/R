@@ -1,0 +1,2614 @@
+#making ggplot for DSSAT output files in R
+#DSSAT-CSM-CERES-MAIZE
+#----Setting-------
+library("ggplot2")
+library("reshape2")
+library("tidyverse")
+library("scales")
+library("ggpmisc")
+library("dplyr")
+library(ggpubr)
+library("openxlsx")
+library(extrafont)
+library(patchwork)
+
+#font_import()#one time setup/if some figure does not work please run this code
+fonts()
+
+setwd("C:/Users/...your data file location....")
+
+apatheme=theme_bw()+
+  # Removing major gridlines
+  theme(panel.grid.major=element_blank(), 
+        # Removing minor gridlines
+        panel.grid.minor=element_blank(), 
+        # Removing panel border
+        panel.border=element_blank(),     
+        # Adding black line along axes
+        axis.line=element_line(),         
+        # Changing font to Times
+        text=element_text(family = "Times New Roman"), 
+        # Removing legend title
+        legend.title=element_blank(),
+        legend.text = element_text(size=14),
+        axis.title = element_text( size = (18)),
+        # Increasing size of y-axis labels
+        axis.text.y=element_text(size = 14),
+        # Increasing size of x-axis labels
+        axis.text.x=element_text(size = 14))
+
+#check color#
+hex <- hue_pal()(4);hex# "#F8766D" "#D39200" "#93AA00" "#00BA38" "#00C19F" "#00B9E3" "#619CFF" "#DB72FB" "#FF61C3"
+show_col(hex)#  "#F8766D" "#D39200" "#93AA00" "#00BA38" "#00C19F" "#00B9E3" "#619CFF" "#DB72FB" "#FF61C3"
+#similar color ->  "#93AA00" "#00BA38"  "#00C19F" / "#DB72FB" "#FF61C3"
+#decide color for each variable
+#Topswtkgha-> "#93AA00"#Number of leaves=  "#00C19F" 
+show_col(c("#93AA00","#00C19F"))
+#tops: "#F8766D", vegetatia:  "#00BA38" , Stem:"#DB72FB", Leaves: "#00B9E3"
+show_col(c("#F8766D","#00BA38","#DB72FB","#00B9E3","#FF61C3"))
+#pods: ""#D39200", grain "#619CFF" 
+show_col(c("#D39200","#619CFF"))
+#color 0 25 50 75
+hex <- hue_pal()(3);hex#"#F8766D" "#00BA38" "#619CFF"
+show_col(hex)# P0:"#F8766D" P25 "#00BA38" P 50 "#619CFF" P 75"#C77CFF"
+#----I. Growth var.-------
+#-----1) Dataset for G.var. figures----
+data_CERES1<-read.csv("260924dssat_results_CERES.csv")
+data_CERES<-data_CERES1
+colnames(data_CERES)
+colnames(data_CERES)<-gsub("[.]", "",colnames(data_CERES)) # replace "." with "" using gsub() in colnames
+colnames(data_CERES)
+ncol(data_CERES)
+nrow(data_CERES)
+
+CERES_MAIS<-rbind.data.frame(
+  cbind.data.frame(
+    #Day
+    year=rep(2020,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("0P",each=length(data_CERES$Day)),
+    #Control20Y
+    "sim_Leafnumber"=data_CERES$LeafnumberControl20Y,
+    "sim_LAI"=data_CERES$LAIControl20Y,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaControl20Y,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaControl20Y,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaControl20Y,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaControl20Y,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaControl20Y,
+    #"sim_Grainnom2"=data_CERES$Grainnom2Control20Y,
+    
+    #obs_DAP0
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2001MZTTRT1,
+    "obs_LAI"=data_CERES$LAIUHOL2001MZTTRT1,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2001MZTTRT1,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2001MZTTRT1,
+    "obs_Grainwtkgha"=rep(NA,each=length(data_CERES$TopswtkghaUHOL2001MZTTRT1)),
+    #"obs_Podwtkgha"=data_CERES$PodwtkghaUHOL2001MZTTRT1,
+    #"obs_Grainnom2"=rep(NA,each=length(data_CERES$TopswtkghaUHOL2001MZTTRT1)),
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2001MZTTRT1,
+    "obs_Vegwtkgha"=rep(NA,each=length(data_CERES$TopswtkghaUHOL2001MZTTRT1))
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2020,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("85P",each=length(data_CERES$Day)),
+    #DAP85placement20Y
+    "sim_Leafnumber"=data_CERES$LeafnumberDAP85placement20Y,
+    "sim_LAI"=data_CERES$LAIDAP85placement20Y,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaDAP85placement20Y,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaDAP85placement20Y,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaDAP85placement20Y,
+    #"sim_Rootwtkgha"=data_CERES$RootwtkghaDAP85placement20Y,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaDAP85placement20Y,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaDAP85placement20Y,
+    #"sim_Grainnom2"=data_CERES$Grainnom2DAP85placement20Y,
+    #"sim_Podwtkgha"=data_CERES$PodwtkghaDAP85placement20Y,
+    #obs_DAP0
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2001MZTTRT3,
+    "obs_LAI"=data_CERES$LAIUHOL2001MZTTRT3,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2001MZTTRT3,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2001MZTTRT3,
+    ##"obs_Grainwtkgha"=data_CERES$GrainwtkghaUHOL2001MZTTRT3,#no_data
+    "obs_Grainwtkgha"=rep(NA,each=length(data_CERES$TopswtkghaUHOL2001MZTTRT3)),
+    #"obs_Podwtkgha"=data_CERES$PodwtkghaUHOL2001MZTTRT3,
+    ##"obs_Grainnom2"=data_CERES$Grainnom2UHOL2001MZTTRT3,#no_data
+    #"obs_Grainnom2"=rep(NA,each=length(data_CERES$TopswtkghaUHOL2001MZTTRT3)),
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2001MZTTRT3,
+    "obs_Vegwtkgha"=rep(NA,each=length(data_CERES$TopswtkghaUHOL2001MZTTRT3))
+  ),
+  cbind.data.frame(
+    #Day
+    year=rep(2021,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("0P",each=length(data_CERES$Day)),
+    #Control21Y
+    "sim_Leafnumber"=data_CERES$LeafnumberControl21Y,
+    "sim_LAI"=data_CERES$LAIControl21Y,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaControl21Y,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaControl21Y,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaControl21Y,
+    #"sim_Rootwtkgha"=data_CERES$RootwtkghaControl21Y,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaControl21Y,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaControl21Y,
+    #"sim_Grainnom2"=data_CERES$Grainnom2Control21Y,
+    #"sim_Podwtkgha"=data_CERES$PodwtkghaControl21Y,
+    #obs_DAP0
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2101MZTTRT1,
+    "obs_LAI"=data_CERES$LAIUHOL2101MZTTRT1,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2101MZTTRT1,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2101MZTTRT1,
+    "obs_Grainwtkgha"=if(length(data_CERES$GrainwtkghaUHOL2101MZTTRT1)==0)  {print(rep(NA,each=length(data_CERES$Day)))}else{print(data_CERES$GrainwtkghaUHOL2101MZTTRT1)},
+    #"obs_Podwtkgha"=rep(NA,each=length(data_CERES$TopswtkghaUHOL2101MZTTRT1)),
+    #"obs_Grainnom2"=rep(NA,each=length(data_CERES$TopswtkghaUHOL2101MZTTRT1)),
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2101MZTTRT1,
+    "obs_Vegwtkgha"=data_CERES$VegwtkghaUHOL2101MZTTRT1
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2021,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("85P",each=length(data_CERES$Day)),
+    #DAP85placement21Y
+    "sim_Leafnumber"=data_CERES$LeafnumberDAP85placement21Y,
+    "sim_LAI"=data_CERES$LAIDAP85placement21Y,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaDAP85placement21Y,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaDAP85placement21Y,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaDAP85placement21Y,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaDAP85placement21Y,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaDAP85placement21Y,
+    #"sim_Grainnom2"=data_CERES$Grainnom2DAP85placement21Y,
+    
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2101MZTTRT3,
+    "obs_LAI"=data_CERES$LAIUHOL2101MZTTRT3,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2101MZTTRT3,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2101MZTTRT3,
+    "obs_Grainwtkgha"=if(length(data_CERES$GrainwtkghaUHOL2101MZTTRT3)==0)  {print(rep(NA,each=length(data_CERES$Day)))}else{print(data_CERES$GrainwtkghaUHOL2101MZTTRT3)},
+    #"obs_Grainnom2"=rep(NA,each=length(data_CERES$TopswtkghaUHOL2101MZTTRT3)),
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2101MZTTRT3,
+    "obs_Vegwtkgha"=data_CERES$VegwtkghaUHOL2101MZTTRT3
+  ),
+  #2022
+  cbind.data.frame(
+    #Day
+    year=rep(2022,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("0P",each=length(data_CERES$Day)),
+    #sim_DAP0
+    "sim_Leafnumber"=data_CERES$LeafnumberDAP022S,
+    "sim_LAI"=data_CERES$LAIDAP022S,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaDAP022S,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaDAP022S,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaDAP022S,
+    #"sim_Rootwtkgha"=data_CERES$RootwtkghaDAP022S,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaDAP022S,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaDAP022S,
+    #"sim_Grainnom2"=data_CERES$Grainnom2DAP022S,
+    #"sim_Podwtkgha"=data_CERES$PodwtkghaDAP022S,
+    #obs_DAP0
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2201MZTTRT1,
+    "obs_LAI"=data_CERES$LAIUHOL2201MZTTRT1,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2201MZTTRT1,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2201MZTTRT1,
+    "obs_Grainwtkgha"=data_CERES$GrainwtkghaUHOL2201MZTTRT1,#no_data
+    #"obs_Podwtkgha"=data_CERES$PodwtkghaUHOL2201MZTTRT1,
+    #"obs_Grainnom2"=data_CERES$Grainnom2UHOL2201MZTTRT1,
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2201MZTTRT1,
+    "obs_Vegwtkgha"=data_CERES$VegwtkghaUHOL2201MZTTRT1
+  ),
+  
+  #2022
+  cbind.data.frame(
+    #Day
+    year=rep(2022,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("25P",each=length(data_CERES$Day)),
+    #sim_DAP25
+    "sim_Leafnumber"=data_CERES$LeafnumberDAP2522S,
+    "sim_LAI"=data_CERES$LAIDAP2522S,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaDAP2522S,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaDAP2522S,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaDAP2522S,
+    #"sim_Rootwtkgha"=data_CERES$RootwtkghaDAP2522S,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaDAP2522S,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaDAP2522S,
+    #"sim_Grainnom2"=data_CERES$Grainnom2DAP2522S,
+    #"sim_Podwtkgha"=data_CERES$PodwtkghaDAP2522S,
+    #obs_DAP25
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2201MZTTRT2,
+    "obs_LAI"=data_CERES$LAIUHOL2201MZTTRT2,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2201MZTTRT2,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2201MZTTRT2,
+    "obs_Grainwtkgha"=data_CERES$GrainwtkghaUHOL2201MZTTRT2,#no_data
+    #"obs_Podwtkgha"=data_CERES$PodwtkghaUHOL2201MZTTRT2,
+    #"obs_Grainnom2"=data_CERES$Grainnom2UHOL2201MZTTRT2,
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2201MZTTRT2,
+    "obs_Vegwtkgha"=data_CERES$VegwtkghaUHOL2201MZTTRT2
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2022,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("50P",each=length(data_CERES$Day)),
+    #sim_DAP50
+    "sim_Leafnumber"=data_CERES$LeafnumberDAP5022S,
+    "sim_LAI"=data_CERES$LAIDAP5022S,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaDAP5022S,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaDAP5022S,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaDAP5022S,
+    #"sim_Rootwtkgha"=data_CERES$RootwtkghaDAP5022S,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaDAP5022S,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaDAP5022S,
+    #  "sim_Grainnom2"=data_CERES$Grainnom2DAP5022S,
+    #"sim_Podwtkgha"=data_CERES$PodwtkghaDAP5022S,
+    #obs_DAP50
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2201MZTTRT3,
+    "obs_LAI"=data_CERES$LAIUHOL2201MZTTRT3,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2201MZTTRT3,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2201MZTTRT3,
+    "obs_Grainwtkgha"=data_CERES$GrainwtkghaUHOL2201MZTTRT3,#no_data
+    #"obs_Podwtkgha"=data_CERES$PodwtkghaUHOL2201MZTTRT3,
+    #  "obs_Grainnom2"=data_CERES$Grainnom2UHOL2201MZTTRT3,
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2201MZTTRT3,
+    "obs_Vegwtkgha"=data_CERES$VegwtkghaUHOL2201MZTTRT3
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2022,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("75P",each=length(data_CERES$Day)),
+    #sim_DAP75
+    "sim_Leafnumber"=data_CERES$LeafnumberDAP7522S,
+    "sim_LAI"=data_CERES$LAIDAP7522S,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaDAP7522S,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaDAP7522S,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaDAP7522S,
+    #"sim_Rootwtkgha"=data_CERES$RootwtkghaDAP7522S,
+    #"sim_Podwtkgha"=data_CERES$PodwtkghaDAP7522S,
+    # "sim_Grainnom2"=data_CERES$Grainnom2DAP7522S,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaDAP7522S,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaDAP7522S,
+    #obs_DAP75
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2201MZTTRT4,
+    "obs_LAI"=data_CERES$LAIUHOL2201MZTTRT4,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2201MZTTRT4,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2201MZTTRT4,
+    "obs_Grainwtkgha"=data_CERES$GrainwtkghaUHOL2201MZTTRT4,#no_data
+    #"obs_Podwtkgha"=data_CERES$PodwtkghaUHOL2201MZTTRT4,
+    #  "obs_Grainnom2"=data_CERES$Grainnom2UHOL2201MZTTRT4,
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2201MZTTRT4,
+    "obs_Vegwtkgha"=data_CERES$VegwtkghaUHOL2201MZTTRT4
+  ),
+  
+  #2023
+  cbind.data.frame(
+    #Day
+    year=rep(2023,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("0P",each=length(data_CERES$Day)),
+    #sim_DAP0
+    "sim_Leafnumber"=data_CERES$LeafnumberDAP023S,
+    "sim_LAI"=data_CERES$LAIDAP023S,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaDAP023S,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaDAP023S,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaDAP023S,
+    #"sim_Rootwtkgha"=data_CERES$RootwtkghaDAP023S,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaDAP023S,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaDAP023S,
+    #  "sim_Grainnom2"=data_CERES$Grainnom2DAP023S,
+    #"sim_Podwtkgha"=data_CERES$PodwtkghaDAP023S,
+    #obs_DAP0
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2301MZTTRT1,
+    "obs_LAI"=data_CERES$LAIUHOL2301MZTTRT1,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2301MZTTRT1,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2301MZTTRT1,
+    "obs_Grainwtkgha"=data_CERES$GrainwtkghaUHOL2301MZTTRT1,#no_data
+    #"obs_Podwtkgha"=data_CERES$PodwtkghaUHOL2301MZTTRT1,
+    #  "obs_Grainnom2"=data_CERES$Grainnom2UHOL2301MZTTRT1,
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2301MZTTRT1,
+    "obs_Vegwtkgha"=data_CERES$VegwtkghaUHOL2301MZTTRT1
+  ),
+  #2023
+  cbind.data.frame(
+    #Day
+    year=rep(2023,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("25P",each=length(data_CERES$Day)),
+    #sim_DAP25
+    "sim_Leafnumber"=data_CERES$LeafnumberDAP2523S,
+    "sim_LAI"=data_CERES$LAIDAP2523S,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaDAP2523S,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaDAP2523S,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaDAP2523S,
+    #"sim_Rootwtkgha"=data_CERES$RootwtkghaDAP2523S,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaDAP2523S,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaDAP2523S,
+    #  "sim_Grainnom2"=data_CERES$Grainnom2DAP2523S,
+    #"sim_Podwtkgha"=data_CERES$PodwtkghaDAP2523S,
+    #obs_DAP25
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2301MZTTRT2,
+    "obs_LAI"=data_CERES$LAIUHOL2301MZTTRT2,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2301MZTTRT2,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2301MZTTRT2,
+    "obs_Grainwtkgha"=data_CERES$GrainwtkghaUHOL2301MZTTRT2,#no_data
+    #"obs_Podwtkgha"=data_CERES$PodwtkghaUHOL2301MZTTRT2,
+    #  "obs_Grainnom2"=data_CERES$Grainnom2UHOL2301MZTTRT2,
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2301MZTTRT2,
+    "obs_Vegwtkgha"=data_CERES$VegwtkghaUHOL2301MZTTRT2
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2023,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("50P",each=length(data_CERES$Day)),
+    #sim_DAP50
+    "sim_Leafnumber"=data_CERES$LeafnumberDAP5023S,
+    "sim_LAI"=data_CERES$LAIDAP5023S,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaDAP5023S,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaDAP5023S,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaDAP5023S,
+    #"sim_Rootwtkgha"=data_CERES$RootwtkghaDAP5023S,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaDAP5023S,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaDAP5023S,
+    #  "sim_Grainnom2"=data_CERES$Grainnom2DAP5023S,
+    #"sim_Podwtkgha"=data_CERES$PodwtkghaDAP5023S,
+    #obs_DAP50
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2301MZTTRT3,
+    "obs_LAI"=data_CERES$LAIUHOL2301MZTTRT3,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2301MZTTRT3,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2301MZTTRT3,
+    "obs_Grainwtkgha"=data_CERES$GrainwtkghaUHOL2301MZTTRT3,#no_data
+    #"obs_Podwtkgha"=data_CERES$PodwtkghaUHOL2301MZTTRT3,
+    #  "obs_Grainnom2"=data_CERES$Grainnom2UHOL2301MZTTRT3,
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2301MZTTRT3,
+    "obs_Vegwtkgha"=data_CERES$VegwtkghaUHOL2301MZTTRT3
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2023,each=length(data_CERES$Day)),"sim_Day"=data_CERES$Day,"obs_Day"=data_CERES$Day1,"TRNO"=rep("75P",each=length(data_CERES$Day)),
+    #sim_DAP75
+    "sim_Leafnumber"=data_CERES$LeafnumberDAP7523S,
+    "sim_LAI"=data_CERES$LAIDAP7523S,
+    "sim_Leafwtkgha"=data_CERES$LeafwtkghaDAP7523S,
+    "sim_Stemwtkgha"=data_CERES$StemwtkghaDAP7523S,
+    "sim_Grainwtkgha"=data_CERES$GrainwtkghaDAP7523S,
+    #"sim_Rootwtkgha"=data_CERES$RootwtkghaDAP7523S,
+    "sim_Topswtkgha"=data_CERES$TopswtkghaDAP7523S,
+    "sim_Vegwtkgha"=data_CERES$VegwtkghaDAP7523S,
+    #"sim_Grainnom2"=data_CERES$Grainnom2DAP7523S,
+    #"sim_Podwtkgha"=data_CERES$PodwtkghaDAP7523S,
+    #obs_DAP75
+    "obs_Leafnumber"=data_CERES$LeafnumberUHOL2301MZTTRT4,
+    "obs_LAI"=data_CERES$LAIUHOL2301MZTTRT4,
+    "obs_Leafwtkgha"=data_CERES$LeafwtkghaUHOL2301MZTTRT4,
+    "obs_Stemwtkgha"=data_CERES$StemwtkghaUHOL2301MZTTRT4,
+    "obs_Grainwtkgha"=data_CERES$GrainwtkghaUHOL2301MZTTRT4,#no_data
+    #"obs_Podwtkgha"=data_CERES$PodwtkghaUHOL2301MZTTRT4,
+    #  "obs_Grainnom2"=data_CERES$Grainnom2UHOL2301MZTTRT4,
+    "obs_Topswtkgha"=data_CERES$TopswtkghaUHOL2301MZTTRT4,
+    "obs_Vegwtkgha"=data_CERES$VegwtkghaUHOL2301MZTTRT4
+  )
+)
+CERES_MAIS
+CERES_MAIS$year<-as.character(CERES_MAIS$year)
+CERES_MAIS$interaction <- interaction(CERES_MAIS$year, CERES_MAIS$TRNO)
+CERES_MAIS$interaction<-gsub("[.]", ", ",CERES_MAIS$interaction) # replace "." with "" using gsub() in colnames
+unique(CERES_MAIS$interaction)
+
+#------2) Data set for G.var. error bar------####
+error_CERES1<-read.csv("030325dssat_results_CERES.csv")
+error_CERES<-error_CERES1
+colnames(error_CERES)
+colnames(error_CERES)<-gsub("[.]", "",colnames(error_CERES)) # replace "." with "" using gsub() in colnames
+colnames(error_CERES)
+ncol(error_CERES)
+nrow(error_CERES)
+head(error_CERES)
+
+cme<-rbind.data.frame(
+  cbind.data.frame(
+    #Day
+    year=rep(2020,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("0P",each=length(error_CERES$Day)),
+    #Control20Y
+    "sim_Leafnumber"=error_CERES$LeafnumberControl20Y,
+    "sim_LAI"=error_CERES$LAIControl20Y,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaControl20Y,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaControl20Y,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaControl20Y,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaControl20Y,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaControl20Y,
+    #"sim_Grainnom2"=error_CERES$Grainnom2Control20Y,
+    
+    #obs_DAP0
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2010MZTTRT1,
+    "obs_LAI"=error_CERES$LAIUHOL2010MZTTRT1,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2010MZTTRT1,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2010MZTTRT1,
+    "obs_Grainwtkgha"=rep(NA,each=length(error_CERES$TopswtkghaUHOL2010MZTTRT1)),
+    #"obs_Podwtkgha"=error_CERES$PodwtkghaUHOL2010MZTTRT1,
+    #"obs_Grainnom2"=rep(NA,each=length(error_CERES$TopswtkghaUHOL2010MZTTRT1)),
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2010MZTTRT1,
+    "obs_Vegwtkgha"=rep(NA,each=length(error_CERES$TopswtkghaUHOL2010MZTTRT1))
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2020,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("85P",each=length(error_CERES$Day)),
+    #DAP85placement20Y
+    "sim_Leafnumber"=error_CERES$LeafnumberDAP85placement20Y,
+    "sim_LAI"=error_CERES$LAIDAP85placement20Y,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaDAP85placement20Y,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaDAP85placement20Y,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaDAP85placement20Y,
+    #"sim_Rootwtkgha"=error_CERES$RootwtkghaDAP85placement20Y,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaDAP85placement20Y,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaDAP85placement20Y,
+    #"sim_Grainnom2"=error_CERES$Grainnom2DAP85placement20Y,
+    #"sim_Podwtkgha"=error_CERES$PodwtkghaDAP85placement20Y,
+    #obs_DAP0
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2010MZTTRT3,
+    "obs_LAI"=error_CERES$LAIUHOL2010MZTTRT3,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2010MZTTRT3,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2010MZTTRT3,
+    ##"obs_Grainwtkgha"=error_CERES$GrainwtkghaUHOL2010MZTTRT3,#no_data
+    "obs_Grainwtkgha"=rep(NA,each=length(error_CERES$TopswtkghaUHOL2010MZTTRT3)),
+    #"obs_Podwtkgha"=error_CERES$PodwtkghaUHOL2010MZTTRT3,
+    ##"obs_Grainnom2"=error_CERES$Grainnom2UHOL2010MZTTRT3,#no_data
+    #"obs_Grainnom2"=rep(NA,each=length(error_CERES$TopswtkghaUHOL2010MZTTRT3)),
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2010MZTTRT3,
+    "obs_Vegwtkgha"=rep(NA,each=length(error_CERES$TopswtkghaUHOL2010MZTTRT3))
+  ),
+  cbind.data.frame(
+    #Day
+    year=rep(2021,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("0P",each=length(error_CERES$Day)),
+    #Control21Y
+    "sim_Leafnumber"=error_CERES$LeafnumberControl21Y,
+    "sim_LAI"=error_CERES$LAIControl21Y,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaControl21Y,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaControl21Y,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaControl21Y,
+    #"sim_Rootwtkgha"=error_CERES$RootwtkghaControl21Y,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaControl21Y,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaControl21Y,
+    #"sim_Grainnom2"=error_CERES$Grainnom2Control21Y,
+    #"sim_Podwtkgha"=error_CERES$PodwtkghaControl21Y,
+    #obs_DAP0
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2110MZTTRT1,
+    "obs_LAI"=error_CERES$LAIUHOL2110MZTTRT1,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2110MZTTRT1,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2110MZTTRT1,
+    "obs_Grainwtkgha"=if(length(error_CERES$GrainwtkghaUHOL2110MZTTRT1)==0)  {print(rep(NA,each=length(error_CERES$Day)))}else{print(error_CERES$GrainwtkghaUHOL2110MZTTRT1)},
+    #"obs_Podwtkgha"=rep(NA,each=length(error_CERES$TopswtkghaUHOL2110MZTTRT1)),
+    #"obs_Grainnom2"=rep(NA,each=length(error_CERES$TopswtkghaUHOL2110MZTTRT1)),
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2110MZTTRT1,
+    "obs_Vegwtkgha"=error_CERES$VegwtkghaUHOL2110MZTTRT1
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2021,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("85P",each=length(error_CERES$Day)),
+    #DAP85placement21Y
+    "sim_Leafnumber"=error_CERES$LeafnumberDAP85placement21Y,
+    "sim_LAI"=error_CERES$LAIDAP85placement21Y,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaDAP85placement21Y,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaDAP85placement21Y,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaDAP85placement21Y,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaDAP85placement21Y,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaDAP85placement21Y,
+    #"sim_Grainnom2"=error_CERES$Grainnom2DAP85placement21Y,
+    
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2110MZTTRT3,
+    "obs_LAI"=error_CERES$LAIUHOL2110MZTTRT3,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2110MZTTRT3,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2110MZTTRT3,
+    "obs_Grainwtkgha"=if(length(error_CERES$GrainwtkghaUHOL2110MZTTRT3)==0)  {print(rep(NA,each=length(error_CERES$Day)))}else{print(error_CERES$GrainwtkghaUHOL2110MZTTRT3)},
+    #"obs_Grainnom2"=rep(NA,each=length(error_CERES$TopswtkghaUHOL2110MZTTRT3)),
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2110MZTTRT3,
+    "obs_Vegwtkgha"=error_CERES$VegwtkghaUHOL2110MZTTRT3
+  ),
+  #2022
+  cbind.data.frame(
+    #Day
+    year=rep(2022,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("0P",each=length(error_CERES$Day)),
+    #sim_DAP0
+    "sim_Leafnumber"=error_CERES$LeafnumberDAP022S,
+    "sim_LAI"=error_CERES$LAIDAP022S,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaDAP022S,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaDAP022S,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaDAP022S,
+    #"sim_Rootwtkgha"=error_CERES$RootwtkghaDAP022S,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaDAP022S,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaDAP022S,
+    #"sim_Grainnom2"=error_CERES$Grainnom2DAP022S,
+    #"sim_Podwtkgha"=error_CERES$PodwtkghaDAP022S,
+    #obs_DAP0
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2210MZTTRT1,
+    "obs_LAI"=error_CERES$LAIUHOL2210MZTTRT1,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2210MZTTRT1,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2210MZTTRT1,
+    "obs_Grainwtkgha"=error_CERES$GrainwtkghaUHOL2210MZTTRT1,#no_data
+    #"obs_Podwtkgha"=error_CERES$PodwtkghaUHOL2210MZTTRT1,
+    #"obs_Grainnom2"=error_CERES$Grainnom2UHOL2210MZTTRT1,
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2210MZTTRT1,
+    "obs_Vegwtkgha"=error_CERES$VegwtkghaUHOL2210MZTTRT1
+  ),
+  
+  #2022
+  cbind.data.frame(
+    #Day
+    year=rep(2022,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("25P",each=length(error_CERES$Day)),
+    #sim_DAP25
+    "sim_Leafnumber"=error_CERES$LeafnumberDAP2522S,
+    "sim_LAI"=error_CERES$LAIDAP2522S,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaDAP2522S,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaDAP2522S,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaDAP2522S,
+    #"sim_Rootwtkgha"=error_CERES$RootwtkghaDAP2522S,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaDAP2522S,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaDAP2522S,
+    #"sim_Grainnom2"=error_CERES$Grainnom2DAP2522S,
+    #"sim_Podwtkgha"=error_CERES$PodwtkghaDAP2522S,
+    #obs_DAP25
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2210MZTTRT2,
+    "obs_LAI"=error_CERES$LAIUHOL2210MZTTRT2,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2210MZTTRT2,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2210MZTTRT2,
+    "obs_Grainwtkgha"=error_CERES$GrainwtkghaUHOL2210MZTTRT2,#no_data
+    #"obs_Podwtkgha"=error_CERES$PodwtkghaUHOL2210MZTTRT2,
+    #"obs_Grainnom2"=error_CERES$Grainnom2UHOL2210MZTTRT2,
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2210MZTTRT2,
+    "obs_Vegwtkgha"=error_CERES$VegwtkghaUHOL2210MZTTRT2
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2022,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("50P",each=length(error_CERES$Day)),
+    #sim_DAP50
+    "sim_Leafnumber"=error_CERES$LeafnumberDAP5022S,
+    "sim_LAI"=error_CERES$LAIDAP5022S,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaDAP5022S,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaDAP5022S,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaDAP5022S,
+    #"sim_Rootwtkgha"=error_CERES$RootwtkghaDAP5022S,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaDAP5022S,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaDAP5022S,
+    #  "sim_Grainnom2"=error_CERES$Grainnom2DAP5022S,
+    #"sim_Podwtkgha"=error_CERES$PodwtkghaDAP5022S,
+    #obs_DAP50
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2210MZTTRT3,
+    "obs_LAI"=error_CERES$LAIUHOL2210MZTTRT3,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2210MZTTRT3,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2210MZTTRT3,
+    "obs_Grainwtkgha"=error_CERES$GrainwtkghaUHOL2210MZTTRT3,#no_data
+    #"obs_Podwtkgha"=error_CERES$PodwtkghaUHOL2210MZTTRT3,
+    #  "obs_Grainnom2"=error_CERES$Grainnom2UHOL2210MZTTRT3,
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2210MZTTRT3,
+    "obs_Vegwtkgha"=error_CERES$VegwtkghaUHOL2210MZTTRT3
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2022,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("75P",each=length(error_CERES$Day)),
+    #sim_DAP75
+    "sim_Leafnumber"=error_CERES$LeafnumberDAP7522S,
+    "sim_LAI"=error_CERES$LAIDAP7522S,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaDAP7522S,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaDAP7522S,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaDAP7522S,
+    #"sim_Rootwtkgha"=error_CERES$RootwtkghaDAP7522S,
+    #"sim_Podwtkgha"=error_CERES$PodwtkghaDAP7522S,
+    # "sim_Grainnom2"=error_CERES$Grainnom2DAP7522S,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaDAP7522S,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaDAP7522S,
+    #obs_DAP75
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2210MZTTRT4,
+    "obs_LAI"=error_CERES$LAIUHOL2210MZTTRT4,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2210MZTTRT4,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2210MZTTRT4,
+    "obs_Grainwtkgha"=error_CERES$GrainwtkghaUHOL2210MZTTRT4,#no_data
+    #"obs_Podwtkgha"=error_CERES$PodwtkghaUHOL2210MZTTRT4,
+    #  "obs_Grainnom2"=error_CERES$Grainnom2UHOL2210MZTTRT4,
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2210MZTTRT4,
+    "obs_Vegwtkgha"=error_CERES$VegwtkghaUHOL2210MZTTRT4
+  ),
+  
+  #2023
+  cbind.data.frame(
+    #Day
+    year=rep(2023,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("0P",each=length(error_CERES$Day)),
+    #sim_DAP0
+    "sim_Leafnumber"=error_CERES$LeafnumberDAP023S,
+    "sim_LAI"=error_CERES$LAIDAP023S,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaDAP023S,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaDAP023S,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaDAP023S,
+    #"sim_Rootwtkgha"=error_CERES$RootwtkghaDAP023S,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaDAP023S,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaDAP023S,
+    #  "sim_Grainnom2"=error_CERES$Grainnom2DAP023S,
+    #"sim_Podwtkgha"=error_CERES$PodwtkghaDAP023S,
+    #obs_DAP0
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2310MZTTRT1,
+    "obs_LAI"=error_CERES$LAIUHOL2310MZTTRT1,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2310MZTTRT1,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2310MZTTRT1,
+    "obs_Grainwtkgha"=error_CERES$GrainwtkghaUHOL2310MZTTRT1,#no_data
+    #"obs_Podwtkgha"=error_CERES$PodwtkghaUHOL2310MZTTRT1,
+    #  "obs_Grainnom2"=error_CERES$Grainnom2UHOL2310MZTTRT1,
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2310MZTTRT1,
+    "obs_Vegwtkgha"=error_CERES$VegwtkghaUHOL2310MZTTRT1
+  ),
+  #2023
+  cbind.data.frame(
+    #Day
+    year=rep(2023,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("25P",each=length(error_CERES$Day)),
+    #sim_DAP25
+    "sim_Leafnumber"=error_CERES$LeafnumberDAP2523S,
+    "sim_LAI"=error_CERES$LAIDAP2523S,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaDAP2523S,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaDAP2523S,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaDAP2523S,
+    #"sim_Rootwtkgha"=error_CERES$RootwtkghaDAP2523S,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaDAP2523S,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaDAP2523S,
+    #  "sim_Grainnom2"=error_CERES$Grainnom2DAP2523S,
+    #"sim_Podwtkgha"=error_CERES$PodwtkghaDAP2523S,
+    #obs_DAP25
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2310MZTTRT2,
+    "obs_LAI"=error_CERES$LAIUHOL2310MZTTRT2,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2310MZTTRT2,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2310MZTTRT2,
+    "obs_Grainwtkgha"=error_CERES$GrainwtkghaUHOL2310MZTTRT2,#no_data
+    #"obs_Podwtkgha"=error_CERES$PodwtkghaUHOL2310MZTTRT2,
+    #  "obs_Grainnom2"=error_CERES$Grainnom2UHOL2310MZTTRT2,
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2310MZTTRT2,
+    "obs_Vegwtkgha"=error_CERES$VegwtkghaUHOL2310MZTTRT2
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2023,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("50P",each=length(error_CERES$Day)),
+    #sim_DAP50
+    "sim_Leafnumber"=error_CERES$LeafnumberDAP5023S,
+    "sim_LAI"=error_CERES$LAIDAP5023S,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaDAP5023S,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaDAP5023S,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaDAP5023S,
+    #"sim_Rootwtkgha"=error_CERES$RootwtkghaDAP5023S,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaDAP5023S,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaDAP5023S,
+    #  "sim_Grainnom2"=error_CERES$Grainnom2DAP5023S,
+    #"sim_Podwtkgha"=error_CERES$PodwtkghaDAP5023S,
+    #obs_DAP50
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2310MZTTRT3,
+    "obs_LAI"=error_CERES$LAIUHOL2310MZTTRT3,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2310MZTTRT3,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2310MZTTRT3,
+    "obs_Grainwtkgha"=error_CERES$GrainwtkghaUHOL2310MZTTRT3,#no_data
+    #"obs_Podwtkgha"=error_CERES$PodwtkghaUHOL2310MZTTRT3,
+    #  "obs_Grainnom2"=error_CERES$Grainnom2UHOL2310MZTTRT3,
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2310MZTTRT3,
+    "obs_Vegwtkgha"=error_CERES$VegwtkghaUHOL2310MZTTRT3
+  ),
+  
+  cbind.data.frame(
+    #Day
+    year=rep(2023,each=length(error_CERES$Day)),"sim_Day"=error_CERES$Day,"obs_Day"=error_CERES$Day1,"TRNO"=rep("75P",each=length(error_CERES$Day)),
+    #sim_DAP75
+    "sim_Leafnumber"=error_CERES$LeafnumberDAP7523S,
+    "sim_LAI"=error_CERES$LAIDAP7523S,
+    "sim_Leafwtkgha"=error_CERES$LeafwtkghaDAP7523S,
+    "sim_Stemwtkgha"=error_CERES$StemwtkghaDAP7523S,
+    "sim_Grainwtkgha"=error_CERES$GrainwtkghaDAP7523S,
+    #"sim_Rootwtkgha"=error_CERES$RootwtkghaDAP7523S,
+    "sim_Topswtkgha"=error_CERES$TopswtkghaDAP7523S,
+    "sim_Vegwtkgha"=error_CERES$VegwtkghaDAP7523S,
+    #"sim_Grainnom2"=error_CERES$Grainnom2DAP7523S,
+    #"sim_Podwtkgha"=error_CERES$PodwtkghaDAP7523S,
+    #obs_DAP75
+    "obs_Leafnumber"=error_CERES$LeafnumberUHOL2310MZTTRT4,
+    "obs_LAI"=error_CERES$LAIUHOL2310MZTTRT4,
+    "obs_Leafwtkgha"=error_CERES$LeafwtkghaUHOL2310MZTTRT4,
+    "obs_Stemwtkgha"=error_CERES$StemwtkghaUHOL2310MZTTRT4,
+    "obs_Grainwtkgha"=error_CERES$GrainwtkghaUHOL2310MZTTRT4,#no_data
+    #"obs_Podwtkgha"=error_CERES$PodwtkghaUHOL2310MZTTRT4,
+    #  "obs_Grainnom2"=error_CERES$Grainnom2UHOL2310MZTTRT4,
+    "obs_Topswtkgha"=error_CERES$TopswtkghaUHOL2310MZTTRT4,
+    "obs_Vegwtkgha"=error_CERES$VegwtkghaUHOL2310MZTTRT4
+  )
+)
+
+cme$year<-as.character(cme$year)
+cme$interaction <- interaction(cme$year, cme$TRNO)
+
+#LAI data 2023: 18, 34, 48, 61, 75, 89/2022: 21 35 42 49 63 77 91
+cme[ifelse(is.na(cme$year), FALSE, cme$year == 2023) & ifelse(is.na(cme$obs_Day), FALSE, cme$obs_Day > 95), ]$obs_LAI <- NA
+cme[ifelse(is.na(cme$year), FALSE, cme$year == 2023) & ifelse(is.na(cme$obs_Day), FALSE, cme$obs_Day ==83), ]$obs_LAI <- NA
+cme[ifelse(is.na(cme$year), FALSE, cme$year == 2022) & ifelse(is.na(cme$obs_Day), FALSE, cme$obs_Day > 95), ]$obs_LAI <- NA
+
+#View(na.omit(data.frame(cme$year,cme$obs_Day,cme$TRNO,cme$obs_LAI)))
+str(cme)
+summary_stats <- cme %>%
+  group_by(year, obs_Day,TRNO) %>%
+  summarize(
+    mean_obs_LAI = mean(obs_LAI, na.rm = TRUE),
+    sd_obs_LAI = sd(obs_LAI, na.rm = TRUE),
+    n_obs_LAI = n(),
+    se_temp = sd_obs_LAI / sqrt(n_obs_LAI)
+  ) %>%
+  ungroup()
+
+# Print the summary statistics
+print(summary_stats,n=500)
+
+cme_LAI2<- cme %>%filter(!is.na(obs_LAI))
+cme_LAI<-cme_LAI2[!((cme_LAI2$year == 2022|cme_LAI2$year == 2023) & (cme_LAI2$obs_Day > 100)), ]
+summary_stats_LAI <- cme_LAI %>%  group_by(year, obs_Day,TRNO) %>%
+  summarize(
+    mean_obs_LAI = mean(obs_LAI, na.rm = TRUE),
+    sd_obs_LAI = sd(obs_LAI, na.rm = TRUE),
+    n_obs_LAI = n(),
+    se_obs_LAI = sd_obs_LAI / sqrt(n_obs_LAI)
+  ) %>%
+  ungroup()
+
+#"obs_Leafnumber" 
+cme_Leafnumber<- cme %>%filter(!is.na(obs_Leafnumber))
+summary_stats_Leafnumber <- cme_Leafnumber %>%  group_by(year, obs_Day,TRNO) %>%
+  summarize(
+    mean_obs_Leafnumber = mean(obs_Leafnumber, na.rm = TRUE),
+    sd_obs_Leafnumber = sd(obs_Leafnumber, na.rm = TRUE),
+    n_obs_Leafnumber = n(),
+    se_obs_Leafnumber = sd_obs_Leafnumber / sqrt(n_obs_Leafnumber)
+  ) %>%
+  ungroup()
+#"obs_Leafwtkgha" 
+cme_Leafwtkgha<- cme %>%filter(!is.na(obs_Leafwtkgha))
+summary_stats_Leafwtkgha <- cme_Leafwtkgha %>%  group_by(year, obs_Day,TRNO) %>%
+  summarize(
+    mean_obs_Leafwtkgha = mean(obs_Leafwtkgha, na.rm = TRUE),
+    sd_obs_Leafwtkgha = sd(obs_Leafwtkgha, na.rm = TRUE),
+    n_obs_Leafwtkgha = n(),
+    se_obs_Leafwtkgha = sd_obs_Leafwtkgha / sqrt(n_obs_Leafwtkgha)
+  ) %>%
+  ungroup()
+#"obs_Stemwtkgha"  
+cme_Stemwtkgha<- cme %>%filter(!is.na(obs_Stemwtkgha))
+summary_stats_Stemwtkgha <- cme_Stemwtkgha %>%  group_by(year, obs_Day,TRNO) %>%
+  summarize(
+    mean_obs_Stemwtkgha = mean(obs_Stemwtkgha, na.rm = TRUE),
+    sd_obs_Stemwtkgha = sd(obs_Stemwtkgha, na.rm = TRUE),
+    n_obs_Stemwtkgha = n(),
+    se_obs_Stemwtkgha = sd_obs_Stemwtkgha / sqrt(n_obs_Stemwtkgha)
+  ) %>%
+  ungroup()
+#"obs_Grainwtkgha"
+cme_Grainwtkgha<- cme %>%filter(!is.na(obs_Grainwtkgha))
+summary_stats_Grainwtkgha <- cme_Grainwtkgha %>%  group_by(year, obs_Day,TRNO) %>%
+  summarize(
+    mean_obs_Grainwtkgha = mean(obs_Grainwtkgha, na.rm = TRUE),
+    sd_obs_Grainwtkgha = sd(obs_Grainwtkgha, na.rm = TRUE),
+    n_obs_Grainwtkgha = n(),
+    se_obs_Grainwtkgha = sd_obs_Grainwtkgha / sqrt(n_obs_Grainwtkgha)
+  ) %>%
+  ungroup()
+#"obs_Topswtkgha" 
+cme_Topswtkgha<- cme %>%filter(!is.na(obs_Topswtkgha))
+summary_stats_Topswtkgha <- cme_Topswtkgha %>%  group_by(year, obs_Day,TRNO) %>%
+  summarize(
+    mean_obs_Topswtkgha = mean(obs_Topswtkgha, na.rm = TRUE),
+    sd_obs_Topswtkgha = sd(obs_Topswtkgha, na.rm = TRUE),
+    n_obs_Topswtkgha = n(),
+    se_obs_Topswtkgha = sd_obs_Topswtkgha / sqrt(n_obs_Topswtkgha)
+  ) %>%
+  ungroup()
+
+#"obs_Vegwtkgha" 
+cme_Vegwtkgha<- cme %>%filter(!is.na(obs_Vegwtkgha))
+summary_stats_Vegwtkgha <- cme_Vegwtkgha %>%  group_by(year, obs_Day,TRNO) %>%
+  summarize(
+    mean_obs_Vegwtkgha = mean(obs_Vegwtkgha, na.rm = TRUE),
+    sd_obs_Vegwtkgha = sd(obs_Vegwtkgha, na.rm = TRUE),
+    n_obs_Vegwtkgha = n(),
+    se_obs_Vegwtkgha = sd_obs_Vegwtkgha / sqrt(n_obs_Vegwtkgha)
+  ) %>%
+  ungroup()
+
+#adding interactions
+summary_stats_LAI$interaction <- interaction(summary_stats_LAI$year, summary_stats_LAI$TRNO)
+summary_stats_LAI$interaction<-gsub("[.]", ", ",summary_stats_LAI$interaction) # replace "." with "" using gsub() in colnames
+
+summary_stats_Leafnumber$interaction <- interaction(summary_stats_Leafnumber$year, summary_stats_Leafnumber$TRNO)
+summary_stats_Leafnumber$interaction<-gsub("[.]", ", ",summary_stats_Leafnumber$interaction) # replace "." with "" using gsub() in colnames
+
+summary_stats_Leafwtkgha$interaction <- interaction(summary_stats_Leafwtkgha$year, summary_stats_Leafwtkgha$TRNO)
+summary_stats_Leafwtkgha$interaction<-gsub("[.]", ", ",summary_stats_Leafwtkgha$interaction) # replace "." with "" using gsub() in colnames
+
+summary_stats_Stemwtkgha$interaction <- interaction(summary_stats_Stemwtkgha$year, summary_stats_Stemwtkgha$TRNO)
+summary_stats_Stemwtkgha$interaction<-gsub("[.]", ", ",summary_stats_Stemwtkgha$interaction) # replace "." with "" using gsub() in colnames
+
+summary_stats_Grainwtkgha$interaction <- interaction(summary_stats_Grainwtkgha$year, summary_stats_Grainwtkgha$TRNO)
+summary_stats_Grainwtkgha$interaction<-gsub("[.]", ", ",summary_stats_Grainwtkgha$interaction) # replace "." with "" using gsub() in colnames
+
+summary_stats_Topswtkgha$interaction <- interaction(summary_stats_Topswtkgha$year, summary_stats_Topswtkgha$TRNO)
+summary_stats_Topswtkgha$interaction<-gsub("[.]", ", ",summary_stats_Topswtkgha$interaction) # replace "." with "" using gsub() in colnames
+
+summary_stats_Vegwtkgha$interaction <- interaction(summary_stats_Vegwtkgha$year, summary_stats_Vegwtkgha$TRNO)
+summary_stats_Vegwtkgha$interaction<-gsub("[.]", ", ",summary_stats_Vegwtkgha$interaction) # replace "." with "" using gsub() in colnames
+
+#-------3) P75: Growth var.-----------####
+#Calibration P 75
+#fig4a
+#a. LAI
+LAI_P75_CERES<-    ggplot(CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P" & !is.na(CERES_MAIS$sim_LAI), ], 
+                          aes(x=sim_Day, y=sim_LAI)) + geom_line(size=0.5, aes(color= year))+
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P", ], 
+             aes(x = obs_Day,y= obs_LAI,color= year,shape=year),size=3)+
+  xlim( 0, 150 )+ ylab("LAI")+xlab("Days after sowing")+
+  scale_color_manual(values = c("2022" = "#CD9600", "2023" = "#00A9FF")) +
+  scale_shape_manual(values = c("2022" = 15, "2023" = 16)) +
+  scale_y_continuous(limits = c(0, 10), breaks = seq(0, 10, by = 2))+
+  apatheme+theme(legend.position = "none",axis.title.y = element_text(margin = margin(t = 0, r = 15, b = 0, l = 0)),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+  
+  geom_errorbar(
+    data = summary_stats_LAI[(summary_stats_LAI$year == 2022 | summary_stats_LAI$year == 2023) & summary_stats_LAI$TRNO == "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_LAI, # Map y to mean_obs_LAI
+      ymin = mean_obs_LAI - se_obs_LAI,
+      ymax = mean_obs_LAI + se_obs_LAI,
+      color=year
+    ),
+    width = 9
+  );LAI_P75_CERES
+
+#fig4b
+#b .No-leaves
+Leafnumber_P75_CERES<-  ggplot(CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P" & 
+                                            !is.na(CERES_MAIS$sim_Leafnumber), ], 
+                               aes(x=sim_Day, y=sim_Leafnumber)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= year))+#,line="Simulated Leafnumber"
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P", ], 
+             aes(x = obs_Day,y= obs_Leafnumber,color= year,shape=year),size=3)+
+  xlim( 0, 150 )+ ylim( 0, 20 )+ ylab("Number of leaves")+xlab("Days after sowing")+
+  scale_color_manual(values = c("2022" = "#CD9600", "2023" = "#00A9FF")) +
+  scale_shape_manual(values = c("2022" = 15, "2023" = 16)) +
+  #labs(title = "Leafnumber in DAP75 2022 and 2023") + # Adjusted for clarity
+  apatheme+theme(legend.position = c(0.5,0.95),legend.text = element_text(size=12),
+                 axis.title.y = element_text(margin = margin(t = 0, r = 15, b = 0, l = 0)),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  guides(color=guide_legend(nrow=1))+
+  geom_errorbar(
+    data = summary_stats_Leafnumber[(summary_stats_Leafnumber$year == 2022 | summary_stats_Leafnumber$year == 2023) & summary_stats_Leafnumber$TRNO == "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafnumber, # Map y to mean_obs_Leafnumber
+      ymin = mean_obs_Leafnumber - se_obs_Leafnumber,
+      ymax = mean_obs_Leafnumber + se_obs_Leafnumber,
+      color=year
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafnumber_P75_CERES
+
+Leafnumber_P75_CERES<-  ggplot(CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P" & 
+                                            !is.na(CERES_MAIS$sim_Leafnumber), ], 
+                               aes(x=sim_Day, y=sim_Leafnumber)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated Leafnumber"
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P", ], 
+             aes(x = obs_Day,y= obs_Leafnumber,color= interaction,shape=interaction),size=3)+
+  xlim( 0, 150 )+ ylim( 0, 20 )+ ylab("Number of leaves")+xlab("Days after sowing")+
+  scale_color_manual(values = c("2022, 75P" = "#CD9600", "2023, 75P" = "#00A9FF")) +
+  scale_shape_manual(values = c("2022, 75P" = 15, "2023, 75P" = 16)) +
+  #labs(title = "Leafnumber in DAP75 2022 and 2023") + # Adjusted for clarity
+  apatheme+theme(legend.position = c(0.5,0.95),legend.text = element_text(size=12),
+                 axis.title.y = element_text(margin = margin(t = 0, r = 15, b = 0, l = 0)),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(0.8, 'cm'))+
+  guides(color=guide_legend(nrow=1))+
+  geom_errorbar(
+    data = summary_stats_Leafnumber[(summary_stats_Leafnumber$year == 2022 | summary_stats_Leafnumber$year == 2023) & summary_stats_Leafnumber$TRNO == "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafnumber, # Map y to mean_obs_Leafnumber
+      ymin = mean_obs_Leafnumber - se_obs_Leafnumber,
+      ymax = mean_obs_Leafnumber + se_obs_Leafnumber,
+      color=interaction
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafnumber_P75_CERES
+
+
+#fig5a
+#1.calibrated data: only P75 2022 2023
+Leafwtkgha_P75_CERES<-ggplot(CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P" & 
+                                          !is.na(CERES_MAIS$sim_Leafwtkgha), ], 
+                             aes(x=sim_Day, y=sim_Leafwtkgha)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= year))+
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P", ], 
+             aes(x = obs_Day,y= obs_Leafwtkgha,color= year,shape=year),size=3)+
+  xlim( 0, 150 )+  ylim( 0, 5000 )+ ylab(bquote(Leaf~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+#
+  scale_color_manual(values = c("2022" = "#CD9600", "2023" = "#00A9FF")) +
+  scale_shape_manual(values = c("2022" = 15, "2023" = 16)) +
+  apatheme+theme(legend.position = "none",legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data = summary_stats_Leafwtkgha[(summary_stats_Leafwtkgha$year == 2022 | summary_stats_Leafwtkgha$year == 2023) & summary_stats_Leafwtkgha$TRNO == "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafwtkgha, # Map y to mean_obs_Leafwtkgha
+      ymin = mean_obs_Leafwtkgha - se_obs_Leafwtkgha,
+      ymax = mean_obs_Leafwtkgha + se_obs_Leafwtkgha,
+      color=year
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafwtkgha_P75_CERES
+
+#fig5b
+#stem
+Stemwtkgha_P75_CERES<-ggplot(CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P" & 
+                                          !is.na(CERES_MAIS$sim_Stemwtkgha), ], 
+                             aes(x=sim_Day, y=sim_Stemwtkgha)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= year))+#,line="Simulated Stemwtkgha"
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P", ], 
+             aes(x = obs_Day,y= obs_Stemwtkgha,color= year,shape=year),size=3)+
+  xlim( 0, 150 )+  ylim( 0, 10000 )+ ylab(bquote(Stem~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+#ylim( 0, 10000 )
+  scale_color_manual(values = c("2022" = "#CD9600", "2023" = "#00A9FF")) +
+  scale_shape_manual(values = c("2022" = 15, "2023" = 16)) +
+  apatheme+theme(legend.position = "none",legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data = summary_stats_Stemwtkgha[(summary_stats_Stemwtkgha$year == 2022 | summary_stats_Stemwtkgha$year == 2023) & summary_stats_Stemwtkgha$TRNO == "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Stemwtkgha, # Map y to mean_obs_Stemwtkgha
+      ymin = mean_obs_Stemwtkgha - se_obs_Stemwtkgha,
+      ymax = mean_obs_Stemwtkgha + se_obs_Stemwtkgha,
+      color=year
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Stemwtkgha_P75_CERES
+
+#fig5c
+#abovegound
+Topswtkgha_P75_CERES<-    ggplot(CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P" & !is.na(CERES_MAIS$sim_Topswtkgha), ], 
+                                 aes(x=sim_Day, y=sim_Topswtkgha)) + geom_line(size=0.5, aes(color= year))+
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P", ], 
+             aes(x = obs_Day,y= obs_Topswtkgha,color= year,shape=year),size=3)+
+  xlim( 0, 150 )+  ylim( 0, 25000 )+ ylab(bquote(Aboveground~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+#ylim( 0, 25000 )
+  scale_color_manual(values = c("2022" = "#CD9600", "2023" = "#00A9FF")) +
+  scale_shape_manual(values = c("2022" = 15, "2023" = 16)) +
+  apatheme+theme(axis.title.y = element_text(size = 16),legend.position = "none",legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data = summary_stats_Topswtkgha[(summary_stats_Topswtkgha$year == 2022 | summary_stats_Topswtkgha$year == 2023) & summary_stats_Topswtkgha$TRNO == "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Topswtkgha, # Map y to mean_obs_Topswtkgha
+      ymin = mean_obs_Topswtkgha - se_obs_Topswtkgha,
+      ymax = mean_obs_Topswtkgha + se_obs_Topswtkgha,
+      color=year
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Topswtkgha_P75_CERES
+
+#fig5d
+#GRAIN
+#1.calibrated data: only P75 2022 2023
+Grainwtkgha_P75_CERES<-ggplot(CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P" & 
+                                           !is.na(CERES_MAIS$sim_Grainwtkgha), ], 
+                              aes(x=sim_Day, y=sim_Grainwtkgha)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= year))+#,line="Simulated Grainwtkgha"
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2022 | CERES_MAIS$year == 2023) & CERES_MAIS$TRNO == "75P", ], 
+             aes(x = obs_Day,y= obs_Grainwtkgha,color= year,shape=year),size=3)+
+  xlim( 0, 150 )+ ylim( 0,  15500 )+ylab(bquote(Grain~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+# 
+  scale_color_manual(values = c("2022" = "#CD9600", "2023" = "#00A9FF")) +
+  scale_shape_manual(values = c("2022" = 15, "2023" = 16)) +
+  apatheme+theme(legend.position = "none",legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data = summary_stats_Grainwtkgha[(summary_stats_Grainwtkgha$year == 2022 | summary_stats_Grainwtkgha$year == 2023) & summary_stats_Grainwtkgha$TRNO == "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Grainwtkgha, # Map y to mean_obs_Grainwtkgha
+      ymin = mean_obs_Grainwtkgha - se_obs_Grainwtkgha,
+      ymax = mean_obs_Grainwtkgha + se_obs_Grainwtkgha,
+      color=year
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Grainwtkgha_P75_CERES
+
+LAI_P75_CERES1<-LAI_P75_CERES+  annotate("text", x = Inf, y = Inf, label = "a", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");LAI_P75_CERES
+Leafnumber_P75_CERES1<-Leafnumber_P75_CERES+  annotate("text", x = Inf, y = Inf, label = "b", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Leafnumber_P75_CERES
+Leafwtkgha_P75_CERES1<-Leafwtkgha_P75_CERES+  annotate("text", x = Inf, y = Inf, label = "c", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");LAI_P75_CERES
+Stemwtkgha_P75_CERES1<-Stemwtkgha_P75_CERES+  annotate("text", x = Inf, y = Inf, label = "d", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");LAI_P75_CERES
+Topswtkgha_P75_CERES1<-Topswtkgha_P75_CERES+  annotate("text", x = Inf, y = Inf, label = "e", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");LAI_P75_CERES
+Grainwtkgha_P75_CERES1<-Grainwtkgha_P75_CERES+  annotate("text", x = Inf, y = Inf, label = "f", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");LAI_P75_CERES
+
+fig5<-LAI_P75_CERES1 + Leafnumber_P75_CERES1 +Leafwtkgha_P75_CERES1 + Stemwtkgha_P75_CERES1 + Topswtkgha_P75_CERES1 + Grainwtkgha_P75_CERES1 + plot_layout(ncol = 3);fig5
+
+ggsave("fig4_P75_all.jpg",plot = fig5,path = "C:/Users/your file location",
+       scale = 1,width = 30,height = 18,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+#-------4) P0 P25 P 50 2023: Growth var.-----------####
+#fig6
+#fig6a
+#LAI .calibrated dataevaluation data: P0 P25 P 50 2023
+LAI_2023<-ggplot(CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_LAI), ], 
+                 aes(x = sim_Day, y = sim_LAI, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_LAI, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim(0, 150) +   scale_y_continuous(limits = c(0, 10), breaks = seq(0, 10, by = 2))+ 
+  ylab("LAI") + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+  
+  geom_errorbar(
+    data = summary_stats_LAI[(summary_stats_LAI$year == 2023) & summary_stats_LAI$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_LAI, # Map y to mean_obs_LAI
+      ymin = mean_obs_LAI - sd_obs_LAI,
+      ymax = mean_obs_LAI + sd_obs_LAI
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  ) ;LAI_2023
+
+#fig6b
+Leafnumber_2023<-ggplot(CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Leafnumber), ], 
+                        aes(x = sim_Day, y = sim_Leafnumber, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Leafnumber, group = TRNO, col = TRNO, shape=TRNO), size = 3) +
+  xlim(0, 150) + ylim(0, 20) + 
+  ylab("Number of leaves") + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = c(0.5, 0.9),
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1, 'cm')) +
+  guides(color=guide_legend(nrow=1))+
+  geom_errorbar(
+    data = summary_stats_Leafnumber[(summary_stats_Leafnumber$year == 2023) & summary_stats_Leafnumber$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafnumber, # Map y to mean_obs_Leafnumber
+      ymin = mean_obs_Leafnumber - se_obs_Leafnumber,
+      ymax = mean_obs_Leafnumber + se_obs_Leafnumber
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafnumber_2023
+
+#fig6c
+Leafwtkgha_2023<-ggplot(CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Leafwtkgha), ], 
+                        aes(x = sim_Day, y = sim_Leafwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Leafwtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim(0, 150) + ylim(0, 5000) + 
+  ylab(bquote(Leaf~dry~wt.~(kg~ha^-1))) + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm')) +
+  geom_errorbar(
+    data = summary_stats_Leafwtkgha[(summary_stats_Leafwtkgha$year == 2023) & summary_stats_Leafwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafwtkgha, # Map y to mean_obs_Leafwtkgha
+      ymin = mean_obs_Leafwtkgha - se_obs_Leafwtkgha,
+      ymax = mean_obs_Leafwtkgha + se_obs_Leafwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafwtkgha_2023
+
+
+#fig6d
+Stemwtkgha_2023<-ggplot(CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Stemwtkgha), ], 
+                        aes(x = sim_Day, y = sim_Stemwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Stemwtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim(0, 150) + ylim(0, 10000) + 
+  ylab(bquote(Stem~dry~wt.~(kg~ha^-1))) + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+   
+  geom_errorbar(
+    data = summary_stats_Stemwtkgha[(summary_stats_Stemwtkgha$year == 2023) & summary_stats_Stemwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Stemwtkgha, # Map y to mean_obs_Stemwtkgha
+      ymin = mean_obs_Stemwtkgha - se_obs_Stemwtkgha,
+      ymax = mean_obs_Stemwtkgha + se_obs_Stemwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Stemwtkgha_2023
+
+#fig6e
+Topswtkgha_2023<-ggplot(CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Topswtkgha), ], 
+                        aes(x = sim_Day, y = sim_Topswtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Topswtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim( 0, 150 )+ ylim( 0, 25000 )+ ylab(bquote(Aboveground~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(axis.title.y = element_text(size = 16),legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+
+  geom_errorbar(
+    data = summary_stats_Topswtkgha[(summary_stats_Topswtkgha$year == 2023) & summary_stats_Topswtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Topswtkgha, # Map y to mean_obs_Topswtkgha
+      ymin = mean_obs_Topswtkgha - se_obs_Topswtkgha,
+      ymax = mean_obs_Topswtkgha + se_obs_Topswtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Topswtkgha_2023
+
+#fig6f
+Grainwtkgha_2023<-ggplot(CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Grainwtkgha), ], 
+                         aes(x = sim_Day, y = sim_Grainwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2023 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Grainwtkgha, group = TRNO, col = TRNO, shape=TRNO), size = 3) +
+  xlim(0, 150) + ylim(0, 15500) + 
+  ylab(bquote(Grain~dry~wt.~(kg~ha^-1))) + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm')) +
+  geom_errorbar(
+    data = summary_stats_Grainwtkgha[(summary_stats_Grainwtkgha$year == 2023) & summary_stats_Grainwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Grainwtkgha, # Map y to mean_obs_Grainwtkgha
+      ymin = mean_obs_Grainwtkgha - se_obs_Grainwtkgha,
+      ymax = mean_obs_Grainwtkgha + se_obs_Grainwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Grainwtkgha_2023
+
+LAI_20231<-LAI_2023+  annotate("text", x = Inf, y = Inf, label = "a", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");LAI_20231
+Leafnumber_20231<-Leafnumber_2023+  annotate("text", x = Inf, y = Inf, label = "b", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Leafnumber_20231
+Leafwtkgha_20231<-Leafwtkgha_2023+  annotate("text", x = Inf, y = Inf, label = "c", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Leafwtkgha_20231
+Stemwtkgha_20231<-Stemwtkgha_2023+  annotate("text", x = Inf, y = Inf, label = "d", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Stemwtkgha_20231
+Topswtkgha_20231<-Topswtkgha_2023+  annotate("text", x = Inf, y = Inf, label = "e", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Topswtkgha_20231
+Grainwtkgha_20231<-Grainwtkgha_2023+  annotate("text", x = Inf, y = Inf, label = "f", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Grainwtkgha_20231
+
+fig6<-LAI_20231+Leafnumber_20231+Leafwtkgha_20231 + Stemwtkgha_20231 + Topswtkgha_20231 + Grainwtkgha_20231 + plot_layout(ncol = 3);fig6
+
+ggsave("fig6_2023.jpg",plot = fig6,path = "C:/Users/your file location",
+       scale = 1,width = 30,height = 18,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+#LAI .calibrated dataevaluation data: P0 P25 P 50 2022
+LAI_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_LAI), ], 
+                 aes(x = sim_Day, y = sim_LAI, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_LAI, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim(0, 150) +   scale_y_continuous(limits = c(0, 10), breaks = seq(0, 10, by = 2))+ 
+  ylab("LAI") + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+  
+  geom_errorbar(
+    data = summary_stats_LAI[(summary_stats_LAI$year == 2022) & summary_stats_LAI$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_LAI, # Map y to mean_obs_LAI
+      ymin = mean_obs_LAI - sd_obs_LAI,
+      ymax = mean_obs_LAI + sd_obs_LAI
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  ) ;LAI_2022
+
+#fig6b
+Leafnumber_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Leafnumber), ], 
+                        aes(x = sim_Day, y = sim_Leafnumber, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Leafnumber, group = TRNO, col = TRNO, shape=TRNO), size = 3) +
+  xlim(0, 150) + ylim(0, 20) + 
+  ylab("Number of leaves") + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = c(0.5, 0.9),
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1, 'cm')) +
+  guides(color=guide_legend(nrow=1))+
+  geom_errorbar(
+    data = summary_stats_Leafnumber[(summary_stats_Leafnumber$year == 2022) & summary_stats_Leafnumber$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafnumber, # Map y to mean_obs_Leafnumber
+      ymin = mean_obs_Leafnumber - se_obs_Leafnumber,
+      ymax = mean_obs_Leafnumber + se_obs_Leafnumber
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafnumber_2022
+
+#fig6c
+Leafwtkgha_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Leafwtkgha), ], 
+                        aes(x = sim_Day, y = sim_Leafwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Leafwtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim(0, 150) + ylim(0, 5000) + 
+  ylab(bquote(Leaf~dry~wt.~(kg~ha^-1))) + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm')) +
+  geom_errorbar(
+    data = summary_stats_Leafwtkgha[(summary_stats_Leafwtkgha$year == 2022) & summary_stats_Leafwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafwtkgha, # Map y to mean_obs_Leafwtkgha
+      ymin = mean_obs_Leafwtkgha - se_obs_Leafwtkgha,
+      ymax = mean_obs_Leafwtkgha + se_obs_Leafwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafwtkgha_2022
+
+#fig6d
+Stemwtkgha_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Stemwtkgha), ], 
+                        aes(x = sim_Day, y = sim_Stemwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Stemwtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim(0, 150) + ylim(0, 10000) + 
+  ylab(bquote(Stem~dry~wt.~(kg~ha^-1))) + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+   
+  geom_errorbar(
+    data = summary_stats_Stemwtkgha[(summary_stats_Stemwtkgha$year == 2022) & summary_stats_Stemwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Stemwtkgha, # Map y to mean_obs_Stemwtkgha
+      ymin = mean_obs_Stemwtkgha - se_obs_Stemwtkgha,
+      ymax = mean_obs_Stemwtkgha + se_obs_Stemwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Stemwtkgha_2022
+
+#fig6e
+Topswtkgha_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Topswtkgha), ], 
+                        aes(x = sim_Day, y = sim_Topswtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Topswtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim( 0, 150 )+ ylim( 0, 25000 )+ ylab(bquote(Aboveground~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(axis.title.y = element_text(size = 16),legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+
+  geom_errorbar(
+    data = summary_stats_Topswtkgha[(summary_stats_Topswtkgha$year == 2022) & summary_stats_Topswtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Topswtkgha, # Map y to mean_obs_Topswtkgha
+      ymin = mean_obs_Topswtkgha - se_obs_Topswtkgha,
+      ymax = mean_obs_Topswtkgha + se_obs_Topswtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Topswtkgha_2022
+
+#fig6f
+Grainwtkgha_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Grainwtkgha), ], 
+                         aes(x = sim_Day, y = sim_Grainwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Grainwtkgha, group = TRNO, col = TRNO, shape=TRNO), size = 3) +
+  xlim(0, 150) + ylim(0, 15500) + 
+  ylab(bquote(Grain~dry~wt.~(kg~ha^-1))) + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm')) +
+  geom_errorbar(
+    data = summary_stats_Grainwtkgha[(summary_stats_Grainwtkgha$year == 2022) & summary_stats_Grainwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Grainwtkgha, # Map y to mean_obs_Grainwtkgha
+      ymin = mean_obs_Grainwtkgha - se_obs_Grainwtkgha,
+      ymax = mean_obs_Grainwtkgha + se_obs_Grainwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Grainwtkgha_2022
+
+LAI_20221<-LAI_2022+  annotate("text", x = Inf, y = Inf, label = "a", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");LAI_20221
+Leafnumber_20221<-Leafnumber_2022+  annotate("text", x = Inf, y = Inf, label = "b", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Leafnumber_20221
+Leafwtkgha_20221<-Leafwtkgha_2022+  annotate("text", x = Inf, y = Inf, label = "c", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Leafwtkgha_20221
+Stemwtkgha_20221<-Stemwtkgha_2022+  annotate("text", x = Inf, y = Inf, label = "d", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Stemwtkgha_20221
+Topswtkgha_20221<-Topswtkgha_2022+  annotate("text", x = Inf, y = Inf, label = "e", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Topswtkgha_20221
+Grainwtkgha_20221<-Grainwtkgha_2022+  annotate("text", x = Inf, y = Inf, label = "f", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Grainwtkgha_20221
+
+fig6 <- LAI_20221+Leafnumber_20221+Leafwtkgha_20221 + Stemwtkgha_20221 + Topswtkgha_20221 + Grainwtkgha_20221 + plot_layout(ncol = 3);fig6
+
+ggsave("fig7_2022.jpg",plot = fig6,path = "C:/Users/your file location",
+       scale = 1,width = 30,height = 18,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+#-------5) P0 P25 P 50 2022: Growth var.-----------####
+#LAI .calibrated dataevaluation data: P0 P25 P 50 2022
+LAI_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_LAI), ], 
+                 aes(x = sim_Day, y = sim_LAI, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_LAI, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim(0, 150) +   scale_y_continuous(limits = c(0, 10), breaks = seq(0, 10, by = 2))+ 
+  ylab("LAI") + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+  
+  geom_errorbar(
+    data = summary_stats_LAI[(summary_stats_LAI$year == 2022) & summary_stats_LAI$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_LAI, # Map y to mean_obs_LAI
+      ymin = mean_obs_LAI - sd_obs_LAI,
+      ymax = mean_obs_LAI + sd_obs_LAI
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  ) ;LAI_2022
+
+#fig6b
+Leafnumber_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Leafnumber), ], 
+                        aes(x = sim_Day, y = sim_Leafnumber, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Leafnumber, group = TRNO, col = TRNO, shape=TRNO), size = 3) +
+  xlim(0, 150) + ylim(0, 20) + 
+  ylab("Number of leaves") + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = c(0.5, 0.9),
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1, 'cm')) +
+  guides(color=guide_legend(nrow=1))+
+  geom_errorbar(
+    data = summary_stats_Leafnumber[(summary_stats_Leafnumber$year == 2022) & summary_stats_Leafnumber$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafnumber, # Map y to mean_obs_Leafnumber
+      ymin = mean_obs_Leafnumber - se_obs_Leafnumber,
+      ymax = mean_obs_Leafnumber + se_obs_Leafnumber
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafnumber_2022
+
+#fig6c
+Leafwtkgha_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Leafwtkgha), ], 
+                        aes(x = sim_Day, y = sim_Leafwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Leafwtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim(0, 150) + ylim(0, 5000) + 
+  ylab(bquote(Leaf~dry~wt.~(kg~ha^-1))) + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm')) +
+  geom_errorbar(
+    data = summary_stats_Leafwtkgha[(summary_stats_Leafwtkgha$year == 2022) & summary_stats_Leafwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafwtkgha, # Map y to mean_obs_Leafwtkgha
+      ymin = mean_obs_Leafwtkgha - se_obs_Leafwtkgha,
+      ymax = mean_obs_Leafwtkgha + se_obs_Leafwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafwtkgha_2022
+
+
+#fig6d
+Stemwtkgha_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Stemwtkgha), ], 
+                        aes(x = sim_Day, y = sim_Stemwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Stemwtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim(0, 150) + ylim(0, 10000) + 
+  ylab(bquote(Stem~dry~wt.~(kg~ha^-1))) + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+   
+  geom_errorbar(
+    data = summary_stats_Stemwtkgha[(summary_stats_Stemwtkgha$year == 2022) & summary_stats_Stemwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Stemwtkgha, # Map y to mean_obs_Stemwtkgha
+      ymin = mean_obs_Stemwtkgha - se_obs_Stemwtkgha,
+      ymax = mean_obs_Stemwtkgha + se_obs_Stemwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Stemwtkgha_2022
+
+#fig6e
+Topswtkgha_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Topswtkgha), ], 
+                        aes(x = sim_Day, y = sim_Topswtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Topswtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim( 0, 150 )+ ylim( 0, 25000 )+ ylab(bquote(Aboveground~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(axis.title.y = element_text(size = 16),legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+
+  geom_errorbar(
+    data = summary_stats_Topswtkgha[(summary_stats_Topswtkgha$year == 2022) & summary_stats_Topswtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Topswtkgha, # Map y to mean_obs_Topswtkgha
+      ymin = mean_obs_Topswtkgha - se_obs_Topswtkgha,
+      ymax = mean_obs_Topswtkgha + se_obs_Topswtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Topswtkgha_2022
+
+#fig6f
+Grainwtkgha_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Grainwtkgha), ], 
+                         aes(x = sim_Day, y = sim_Grainwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Grainwtkgha, group = TRNO, col = TRNO, shape=TRNO), size = 3) +
+  xlim(0, 150) + ylim(0, 15500) + 
+  ylab(bquote(Grain~dry~wt.~(kg~ha^-1))) + xlab("Days after sowing") +
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm')) +
+  geom_errorbar(
+    data = summary_stats_Grainwtkgha[(summary_stats_Grainwtkgha$year == 2022) & summary_stats_Grainwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Grainwtkgha, # Map y to mean_obs_Grainwtkgha
+      ymin = mean_obs_Grainwtkgha - se_obs_Grainwtkgha,
+      ymax = mean_obs_Grainwtkgha + se_obs_Grainwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Grainwtkgha_2022
+
+LAI_20221<-LAI_2022+  annotate("text", x = Inf, y = Inf, label = "a", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");LAI_20221
+Leafnumber_20221<-Leafnumber_2022+  annotate("text", x = Inf, y = Inf, label = "b", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Leafnumber_20221
+Leafwtkgha_20221<-Leafwtkgha_2022+  annotate("text", x = Inf, y = Inf, label = "c", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Leafwtkgha_20221
+Stemwtkgha_20221<-Stemwtkgha_2022+  annotate("text", x = Inf, y = Inf, label = "d", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Stemwtkgha_20221
+Topswtkgha_20221<-Topswtkgha_2022+  annotate("text", x = Inf, y = Inf, label = "e", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Topswtkgha_20221
+Grainwtkgha_20221<-Grainwtkgha_2022+  annotate("text", x = Inf, y = Inf, label = "f", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Grainwtkgha_20221
+
+fig6<-LAI_20221+Leafnumber_20221+Leafwtkgha_20221 + Stemwtkgha_20221 + Topswtkgha_20221 + Grainwtkgha_20221 + plot_layout(ncol = 3);fig6
+
+ggsave("fig7_2022.jpg",plot = fig6,path = "C:/Users/your file location",
+       scale = 1,width = 30,height = 18,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+#-----6) 2020, 2021: Growth var.----####
+#a
+LAI_2021<-    ggplot(CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P" & 
+                                  !is.na(CERES_MAIS$sim_LAI), ], aes(x=sim_Day, y=sim_LAI)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated LAI"
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P", ], 
+             aes(x = obs_Day,y= obs_LAI,color= interaction, shape=interaction, fill=interaction),size=3)+
+  xlim(0, 150) +   scale_y_continuous(limits = c(0, 10), breaks = seq(0, 10, by = 2))+ 
+  ylab("LAI") + xlab("Days after sowing") +
+  scale_color_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_fill_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_shape_manual(values = c("2020, 0P"=  15,"2020, 85P"=  16, "2021, 0P"=  17,  "2021, 85P"=  25)) +
+  apatheme+theme(legend.position ="none",
+                 legend.key.height= unit(0.5, 'cm'),
+                 legend.key.width= unit(0.7, 'cm'), 
+                 legend.text = element_text(size=12),
+                 legend.key.size = unit(0.1, "cm") )+
+  geom_errorbar(
+    data=summary_stats_LAI[(summary_stats_LAI$year == 2020 | summary_stats_LAI$year == 2021) & summary_stats_LAI$TRNO == "0P"|summary_stats_LAI$TRNO == "85P" , ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_LAI, # Map y to mean_obs_LAI
+      ymin = mean_obs_LAI - sd_obs_LAI,
+      ymax = mean_obs_LAI + sd_obs_LAI,
+      color = interaction # Add color here
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );LAI_2021
+#b
+Leafnumber_2021<-    ggplot(CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P" & 
+                                         !is.na(CERES_MAIS$sim_Leafnumber), ], 
+                            aes(x=sim_Day, y=sim_Leafnumber)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated Leafnumber"
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P", ], 
+             aes(x = obs_Day,y= obs_Leafnumber,color= interaction, shape=interaction, fill=interaction),size=3)+
+  xlim( 0, 150 )+ ylim( 0, 20 )+ ylab("Number of leaves")+xlab("Days after sowing")+
+  scale_color_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_fill_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_shape_manual(values = c("2020, 0P"=  15,"2020, 85P"=  16, "2021, 0P"=  17,  "2021, 85P"=  25)) +
+  apatheme+theme(legend.position = "none",#c(0.245, 0.9),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data=summary_stats_Leafnumber[(summary_stats_Leafnumber$year == 2020 | summary_stats_Leafnumber$year == 2021) & summary_stats_Leafnumber$TRNO == "0P"|summary_stats_Leafnumber$TRNO == "85P" , ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafnumber, # Map y to mean_obs_Leafnumber
+      ymin = mean_obs_Leafnumber - sd_obs_Leafnumber,
+      ymax = mean_obs_Leafnumber + sd_obs_Leafnumber,
+      color = interaction # Add color here
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafnumber_2021
+
+#c
+Leafwtkgha_2021<-    ggplot(CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P" & 
+                                         !is.na(CERES_MAIS$sim_Leafwtkgha), ], 
+                            aes(x=sim_Day, y=sim_Leafwtkgha)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated Leafwtkgha"
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P", ], 
+             aes(x = obs_Day,y= obs_Leafwtkgha,color= interaction, shape=interaction, fill=interaction),size=3)+
+  xlim( 0, 150 )+ ylim( 0, 6000 )+ylab(bquote(Leaf~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+  #labs(title = "Leafwtkgha in 2020 2021") + # Adjusted for clarity
+  scale_color_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_fill_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_shape_manual(values = c("2020, 0P"=  15,"2020, 85P"=  16, "2021, 0P"=  17,  "2021, 85P"=  25)) +
+  apatheme+theme(legend.position ="none",legend.background=element_blank(),
+                 legend.text = element_text(size=13),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data=summary_stats_Leafwtkgha[(summary_stats_Leafwtkgha$year == 2020 | summary_stats_Leafwtkgha$year == 2021) & summary_stats_Leafwtkgha$TRNO == "0P"|summary_stats_Leafwtkgha$TRNO == "85P" , ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Leafwtkgha, # Map y to mean_obs_Leafwtkgha
+      ymin = mean_obs_Leafwtkgha - sd_obs_Leafwtkgha,
+      ymax = mean_obs_Leafwtkgha + sd_obs_Leafwtkgha,
+      color = interaction # Add color here
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Leafwtkgha_2021
+
+
+Stemwtkgha_2021<-    ggplot(CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P" & 
+                                         !is.na(CERES_MAIS$sim_Stemwtkgha), ], 
+                            aes(x=sim_Day, y=sim_Stemwtkgha)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated Stemwtkgha"
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P", ], 
+             aes(x = obs_Day,y= obs_Stemwtkgha,color= interaction, shape=interaction, fill=interaction),size=3)+
+  xlim( 0, 150 )+ ylab(bquote(Stem~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+  #labs(title = "Stemwtkgha in 2020 2021") + # Adjusted for clarity
+  scale_y_continuous(limits = c(0, 12000), breaks = seq(0, 12000, by = 2000))+ 
+  scale_color_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_fill_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_shape_manual(values = c("2020, 0P"=  15,"2020, 85P"=  16, "2021, 0P"=  17,  "2021, 85P"=  25)) +
+  apatheme+theme(legend.position = "none",legend.text = element_text(size=10),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data=summary_stats_Stemwtkgha[(summary_stats_Stemwtkgha$year == 2020 | summary_stats_Stemwtkgha$year == 2021) & summary_stats_Stemwtkgha$TRNO == "0P"|summary_stats_Stemwtkgha$TRNO == "85P" , ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Stemwtkgha, # Map y to mean_obs_Stemwtkgha
+      ymin = mean_obs_Stemwtkgha - sd_obs_Stemwtkgha,
+      ymax = mean_obs_Stemwtkgha + sd_obs_Stemwtkgha,
+      color = interaction # Add color here
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Stemwtkgha_2021
+
+
+Topswtkgha_2021<-    ggplot(CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P" & 
+                                         !is.na(CERES_MAIS$sim_Topswtkgha), ], 
+                            aes(x=sim_Day, y=sim_Topswtkgha)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated Topswtkgha"
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P", ], 
+             aes(x = obs_Day,y= obs_Topswtkgha,color= interaction, shape=interaction, fill=interaction),size=3)+
+  xlim( 0, 150 )+ ylim( 0, 25000 )+ ylab(bquote(Aboveground~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+
+  scale_color_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_fill_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_shape_manual(values = c("2020, 0P"=  15,"2020, 85P"=  16, "2021, 0P"=  17,  "2021, 85P"=  25)) +
+  apatheme+theme(legend.position = "none",legend.text = element_text(size=10),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data=summary_stats_Topswtkgha[(summary_stats_Topswtkgha$year == 2020 | summary_stats_Topswtkgha$year == 2021) & summary_stats_Topswtkgha$TRNO == "0P"|summary_stats_Topswtkgha$TRNO == "85P" , ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Topswtkgha, # Map y to mean_obs_Topswtkgha
+      ymin = mean_obs_Topswtkgha - sd_obs_Topswtkgha,
+      ymax = mean_obs_Topswtkgha + sd_obs_Topswtkgha,
+      color = interaction # Add color here
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Topswtkgha_2021
+
+
+Grainwtkgha_2021<-    ggplot(CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P" & 
+                                          !is.na(CERES_MAIS$sim_Grainwtkgha), ], 
+                             aes(x=sim_Day, y=sim_Grainwtkgha)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated Grainwtkgha"
+  geom_point(data = CERES_MAIS[(CERES_MAIS$year == 2020 | CERES_MAIS$year == 2021) & CERES_MAIS$TRNO == "0P"|CERES_MAIS$TRNO == "85P", ], 
+             aes(x = obs_Day,y= obs_Grainwtkgha,color= interaction, shape=interaction, fill=interaction),size=3)+
+  xlim( 0, 150 )+ ylim( 0, 15500 )+ ylab(bquote(Grain~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+  #labs(title = "Grainwtkgha in 2020 2021") + # Adjusted for clarity
+  scale_color_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_fill_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_shape_manual(values = c("2020, 0P"=  15,"2020, 85P"=  16, "2021, 0P"=  17,  "2021, 85P"=  25)) +
+  apatheme+theme(legend.position = "none",legend.text = element_text(size=10),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data=summary_stats_Grainwtkgha[(summary_stats_Grainwtkgha$year == 2020 | summary_stats_Grainwtkgha$year == 2021) & summary_stats_Grainwtkgha$TRNO == "0P"|summary_stats_Grainwtkgha$TRNO == "85P" , ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Grainwtkgha, # Map y to mean_obs_Grainwtkgha
+      ymin = mean_obs_Grainwtkgha - sd_obs_Grainwtkgha,
+      ymax = mean_obs_Grainwtkgha + sd_obs_Grainwtkgha,
+      color = interaction # Add color here
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Grainwtkgha_2021
+
+VegPconc_eva_Y<-    ggplot(P_MAIS[(P_MAIS$year == 2020 | P_MAIS$year == 2021) & P_MAIS$TRNO == "0P"|P_MAIS$TRNO == "85P" & 
+                                    !is.na(P_MAIS$sim_VegPconc), ], 
+                           aes(x=sim_Day, y=sim_VegPconc)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated VegPconc"
+  geom_point(data = P_MAIS[(P_MAIS$year == 2020 | P_MAIS$year == 2021) & P_MAIS$TRNO == "0P"|P_MAIS$TRNO == "85P", ], 
+             aes(x = obs_Day,y= obs_VegPconc,color= interaction, shape=interaction, fill=interaction),size=3)+
+  xlim( 0, 150 )+ ylim( 0, 0.6 )+ ylab("Shoot P concentration (%)")+xlab("Days after sowing")+
+  scale_color_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_fill_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_shape_manual(values = c("2020, 0P"=  15,"2020, 85P"=  16, "2021, 0P"=  17,  "2021, 85P"=  25)) +
+  apatheme+theme(legend.position = "none",legend.text = element_text(size=14),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data=summary_stats_VegPconc[(summary_stats_VegPconc$year == 2020 | summary_stats_VegPconc$year == 2021) & summary_stats_VegPconc$TRNO == "0P"|summary_stats_VegPconc$TRNO == "85P",], 
+    aes(
+      x = obs_Day,
+      y = mean_obs_VegPconc, # Map y to mean_obs_VegPconc
+      ymin = mean_obs_VegPconc - se_obs_VegPconc,
+      ymax = mean_obs_VegPconc + se_obs_VegPconc,
+      color = interaction # Add color here
+    ),
+    width = 6,
+    position = position_dodge(0.2)
+  );VegPconc_eva_Y
+VegPconc_eva_Y<-VegPconc_eva_Y+theme(axis.title.y = element_text(margin = margin(t = 0, r = 15, b = 0, l = 0)))
+VegPconc_eva_Y
+LAI_20211<-LAI_2021+annotate("text", x = Inf, y = Inf, label = "a", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");LAI_20211
+Leafnumber_20211<-Leafnumber_2021+  annotate("text", x = Inf, y = Inf, label = "b", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Leafnumber_20211
+Leafwtkgha_20211<-Leafwtkgha_2021+  annotate("text", x = Inf, y = Inf, label = "c", hjust =1.1, vjust = 1.1, size = 8, family = "Times New Roman");Leafwtkgha_20211
+Stemwtkgha_20211<-Stemwtkgha_2021+  annotate("text", x = Inf, y = Inf, label = "d", hjust =1.1, vjust = 1.1, size = 8, family = "Times New Roman");Stemwtkgha_20211
+Topswtkgha_20211<-Topswtkgha_2021+  annotate("text", x = Inf, y = Inf, label = "e", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Topswtkgha_20211
+Grainwtkgha_20211<-Grainwtkgha_2021+  annotate("text", x = Inf, y = Inf, label = "f", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");Grainwtkgha_20211
+VegPconc_20211<-VegPconc_eva_Y+  annotate("text", x = Inf, y = Inf, label = "f", hjust = 1.1, vjust = 1.1, size = 8, family = "Times New Roman");VegPconc_20211#recall from other P concentration R file
+
+#fig3 2020 2021
+fig11b<-LAI_20211+Leafnumber_20211+Leafwtkgha_20211 + Stemwtkgha_20211 + Topswtkgha_20211+ VegPconc_20211+plot_layout(ncol = 3);fig11b
+ggsave("fig11b_2021.jpg",plot = fig11b,path = "C:/your file location",
+       scale = 1,width = 30,height = 18,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+#top legend
+p1 <- ggplot(P_MAIS[(P_MAIS$year == 2020 | P_MAIS$year == 2021) & P_MAIS$TRNO == "0P"|P_MAIS$TRNO == "85P" & 
+                      !is.na(P_MAIS$sim_VegPconc), ], 
+             aes(x=sim_Day, y=sim_VegPconc)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated VegPconc"
+  geom_point(data = P_MAIS[(P_MAIS$year == 2020 | P_MAIS$year == 2021) & P_MAIS$TRNO == "0P"|P_MAIS$TRNO == "85P", ], 
+             aes(x = obs_Day,y= obs_VegPconc,color= interaction, shape=interaction, fill=interaction),size=3)+
+  xlim( 0, 150 )+ ylim( 0, 0.6 )+ ylab(bquote(P~"in"~shoot~(kg~ha^-1)))+xlab("Days after sowing")+
+  scale_color_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_fill_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_shape_manual(values = c("2020, 0P"=  15,"2020, 85P"=  16, "2021, 0P"=  17,  "2021, 85P"=  25)) +
+  apatheme+theme(legend.position = "bottom", legend.direction = "horizontal",legend.text = element_text(size=14),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))
+# Function to extract legend
+get_legend <- function(plot) {
+  g <- ggplotGrob(plot)
+  legend <- g$grobs[[which(sapply(g$grobs, function(x) x$name) == "guide-box")]]
+  return(legend)
+}
+# Generate a common legend from one of the plots
+legend <- get_legend(p1)
+
+ggsave("fig11_20202021.jpg",plot = fig11_20202021,path = "C:/Users/your file location",
+       scale = 1,width = 30,height = 18,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+fig11b<-LAI_20211+Leafnumber_20211+Leafwtkgha_20211 + Stemwtkgha_20211 + Topswtkgha_20211+ VegPconc_20211+plot_layout(ncol = 3);fig11b
+
+ggsave("legend.jpg",plot = legend,path = "C:/Users/your file location",
+       scale = 1,width = 15,height = 1,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+#---II. Phosphorus var.----------------
+#-----1) Data set for P var. figures----
+P_CERES1<-read.csv("260924dssat_results_CERES_P.csv")
+P_CERES<-P_CERES1
+colnames(P_CERES)
+colnames(P_CERES)<-gsub("[.]", "",colnames(P_CERES)) # replace "." with "" using gsub() in colnames
+colnames(P_CERES)
+ncol(P_CERES)
+P_CERES$Day==P_CERES$Day1
+
+P_MAIS<-rbind.data.frame(
+  cbind.data.frame(
+    #Day
+    year=rep(2020,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("0P",each=length(P_CERES$Day)),
+    #sim#Control20Y
+    "sim_VegPconc"  = P_CERES$VegPconcControl20Y   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcControl20Y ,
+    "sim_SeedPconc" = P_CERES$SeedPconcControl20Y  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcControl20Y ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaControl20Y   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaControl20Y ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaControl20Y  ,
+    ##"sim_PlantPkgha"= P_CERES$PlantPkghaControl20Y ,
+    "sim_OptshootP"= P_CERES$OptshootPControl20Y ,
+    #obs#UHOL2001MZTTRT1                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2001MZTTRT1)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2001MZTTRT1)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2001MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2001MZTTRT1)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2001MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2001MZTTRT1)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2001MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2001MZTTRT1)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2001MZTTRT1)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2001MZTTRT1)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2001MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2001MZTTRT1)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2001MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2001MZTTRT1)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2001MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2001MZTTRT1)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2001MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOL2001MZTTRT1)}
+    
+  ),
+  cbind.data.frame(
+    year=rep(2020,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("85P",each=length(P_CERES$Day)),
+    #sim#DAP85placement20Y
+    "sim_VegPconc"  = P_CERES$VegPconcDAP85placement20Y   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcDAP85placement20Y ,
+    "sim_SeedPconc" = P_CERES$SeedPconcDAP85placement20Y  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcDAP85placement20Y ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaDAP85placement20Y   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaDAP85placement20Y ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaDAP85placement20Y  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaDAP85placement20Y ,
+    "sim_OptshootP"= P_CERES$OptshootPDAP85placement20Y ,
+    
+    #obs#UHOL2001MZTTRT3                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2001MZTTRT3)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2001MZTTRT3)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2001MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2001MZTTRT3)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2001MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2001MZTTRT3)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2001MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2001MZTTRT3)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2001MZTTRT3)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2001MZTTRT3)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2001MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2001MZTTRT3)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2001MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2001MZTTRT3)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2001MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2001MZTTRT3)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2001MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOL2001MZTTRT3)}
+  ),
+  cbind.data.frame(
+    year=rep(2021,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("0P",each=length(P_CERES$Day)),
+    #sim#Control21Y
+    "sim_VegPconc"  = P_CERES$VegPconcControl21Y   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcControl21Y ,
+    "sim_SeedPconc" = P_CERES$SeedPconcControl21Y  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcControl21Y ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaControl21Y   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaControl21Y ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaControl21Y  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaControl21Y ,
+    "sim_OptshootP"= P_CERES$OptshootPControl21Y ,
+    #obs#UHOL2101MZTTRT1                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2101MZTTRT1)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2101MZTTRT1)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2101MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2101MZTTRT1)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2101MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2101MZTTRT1)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2101MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2101MZTTRT1)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2101MZTTRT1)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2101MZTTRT1)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2101MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2101MZTTRT1)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2101MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2101MZTTRT1)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2101MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2101MZTTRT1)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2101MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOL2101MZTTRT1)}
+  ),
+  cbind.data.frame(
+    year=rep(2021,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("85P",each=length(P_CERES$Day)),
+    #sim#DAP85placement21Y
+    "sim_VegPconc"  = P_CERES$VegPconcDAP85placement21Y   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcDAP85placement21Y ,
+    "sim_SeedPconc" = P_CERES$SeedPconcDAP85placement21Y  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcDAP85placement21Y ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaDAP85placement21Y   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaDAP85placement21Y ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaDAP85placement21Y  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaDAP85placement21Y ,
+    "sim_OptshootP" = P_CERES$OptshootPDAP85placement21Y ,
+    #obs#UHOL2101MZTTRT3                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2101MZTTRT3)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2101MZTTRT3)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2101MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2101MZTTRT3)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2101MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2101MZTTRT3)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2101MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2101MZTTRT3)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2101MZTTRT3)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2101MZTTRT3)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2101MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2101MZTTRT3)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2101MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2101MZTTRT3)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2101MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2101MZTTRT3)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2101MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOL2101MZTTRT3)}
+  ),
+  cbind.data.frame(
+    year=rep(2022,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("0P",each=length(P_CERES$Day)),
+    #sim#DAP022S
+    "sim_VegPconc"  = P_CERES$VegPconcDAP022S   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcDAP022S ,
+    "sim_SeedPconc" = P_CERES$SeedPconcDAP022S  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcDAP022S ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaDAP022S   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaDAP022S ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaDAP022S  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaDAP022S ,
+    "sim_OptshootP" = P_CERES$OptshootPDAP022S ,
+    #obs#UHOL2201MZTTRT1                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2201MZTTRT1)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2201MZTTRT1)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2201MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2201MZTTRT1)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2201MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2201MZTTRT1)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2201MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2201MZTTRT1)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2201MZTTRT1)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2201MZTTRT1)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2201MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2201MZTTRT1)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2201MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2201MZTTRT1)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2201MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2201MZTTRT1)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2201MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOLL2201MZTTRT1)}
+  ),
+  cbind.data.frame(
+    year=rep(2022,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("25P",each=length(P_CERES$Day)),
+    #sim#DAP2522S
+    "sim_VegPconc"  = P_CERES$VegPconcDAP2522S   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcDAP2522S ,
+    "sim_SeedPconc" = P_CERES$SeedPconcDAP2522S  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcDAP2522S ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaDAP2522S   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaDAP2522S ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaDAP2522S  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaDAP2522S ,
+    "sim_OptshootP" = P_CERES$OptshootPDAP2522S ,
+    #obs#UHOL2201MZTTRT2                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2201MZTTRT2)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2201MZTTRT2)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2201MZTTRT2)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2201MZTTRT2)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2201MZTTRT2)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2201MZTTRT2)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2201MZTTRT2)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2201MZTTRT2)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2201MZTTRT2)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2201MZTTRT2)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2201MZTTRT2)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2201MZTTRT2)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2201MZTTRT2)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2201MZTTRT2)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2201MZTTRT2)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2201MZTTRT2)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2201MZTTRT2)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOLL2201MZTTRT2)}
+  ),
+  cbind.data.frame(
+    year=rep(2022,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("50P",each=length(P_CERES$Day)),
+    #sim#DAP5022S
+    "sim_VegPconc"  = P_CERES$VegPconcDAP5022S   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcDAP5022S ,
+    "sim_SeedPconc" = P_CERES$SeedPconcDAP5022S  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcDAP5022S ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaDAP5022S   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaDAP5022S ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaDAP5022S  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaDAP5022S ,
+    "sim_OptshootP" = P_CERES$OptshootPDAP5022S ,
+    #obs#UHOL2201MZTTRT3                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2201MZTTRT3)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2201MZTTRT3)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2201MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2201MZTTRT3)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2201MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2201MZTTRT3)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2201MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2201MZTTRT3)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2201MZTTRT3)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2201MZTTRT3)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2201MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2201MZTTRT3)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2201MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2201MZTTRT3)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2201MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2201MZTTRT3)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2201MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOLL2201MZTTRT3)}
+  ),
+  cbind.data.frame(
+    year=rep(2022,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("75P",each=length(P_CERES$Day)),
+    #sim#DAP7522S
+    "sim_VegPconc"  = P_CERES$VegPconcDAP7522S   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcDAP7522S ,
+    "sim_SeedPconc" = P_CERES$SeedPconcDAP7522S  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcDAP7522S ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaDAP7522S   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaDAP7522S ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaDAP7522S  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaDAP7522S ,
+    "sim_OptshootP" = P_CERES$OptshootPDAP7522S ,
+    #obs#UHOL2201MZTTRT4                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2201MZTTRT4)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2201MZTTRT4)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2201MZTTRT4)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2201MZTTRT4)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2201MZTTRT4)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2201MZTTRT4)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2201MZTTRT4)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2201MZTTRT4)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2201MZTTRT4)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2201MZTTRT4)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2201MZTTRT4)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2201MZTTRT4)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2201MZTTRT4)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2201MZTTRT4)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2201MZTTRT4)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2201MZTTRT4)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2201MZTTRT4)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOLL2201MZTTRT4)}
+  ),
+  cbind.data.frame(
+    year=rep(2023,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("0P",each=length(P_CERES$Day)),
+    #sim#DAP023S
+    "sim_VegPconc"  = P_CERES$VegPconcDAP023S   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcDAP023S ,
+    "sim_SeedPconc" = P_CERES$SeedPconcDAP023S  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcDAP023S ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaDAP023S   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaDAP023S ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaDAP023S  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaDAP023S ,
+    "sim_OptshootP" = P_CERES$OptshootPDAP023S ,
+    #obs#UHOL2301MZTTRT1                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2301MZTTRT1)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2301MZTTRT1)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2301MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2301MZTTRT1)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2301MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2301MZTTRT1)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2301MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2301MZTTRT1)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2301MZTTRT1)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2301MZTTRT1)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2301MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2301MZTTRT1)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2301MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2301MZTTRT1)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2301MZTTRT1)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2301MZTTRT1)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2301MZTTRT1)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOLL2301MZTTRT1)}
+  ),
+  cbind.data.frame(
+    year=rep(2023,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("25P",each=length(P_CERES$Day)),
+    #sim#DAP2523S
+    "sim_VegPconc"  = P_CERES$VegPconcDAP2523S   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcDAP2523S ,
+    "sim_SeedPconc" = P_CERES$SeedPconcDAP2523S  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcDAP2523S ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaDAP2523S   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaDAP2523S ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaDAP2523S  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaDAP2523S ,
+    "sim_OptshootP" = P_CERES$OptshootPDAP2523S ,
+    
+    #obs#UHOL2301MZTTRT2                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2301MZTTRT2)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2301MZTTRT2)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2301MZTTRT2)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2301MZTTRT2)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2301MZTTRT2)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2301MZTTRT2)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2301MZTTRT2)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2301MZTTRT2)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2301MZTTRT2)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2301MZTTRT2)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2301MZTTRT2)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2301MZTTRT2)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2301MZTTRT2)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2301MZTTRT2)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2301MZTTRT2)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2301MZTTRT2)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2301MZTTRT2)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOLL2301MZTTRT2)}
+  ),
+  cbind.data.frame(
+    year=rep(2023,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("50P",each=length(P_CERES$Day)),
+    #sim#DAP5023S
+    "sim_VegPconc"  = P_CERES$VegPconcDAP5023S   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcDAP5023S ,
+    "sim_SeedPconc" = P_CERES$SeedPconcDAP5023S  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcDAP5023S ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaDAP5023S   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaDAP5023S ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaDAP5023S  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaDAP5023S ,
+    "sim_OptshootP" = P_CERES$OptshootPDAP5023S ,
+    #obs#UHOL2301MZTTRT3                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2301MZTTRT3)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2301MZTTRT3)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2301MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2301MZTTRT3)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2301MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2301MZTTRT3)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2301MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2301MZTTRT3)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2301MZTTRT3)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2301MZTTRT3)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2301MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2301MZTTRT3)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2301MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2301MZTTRT3)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2301MZTTRT3)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2301MZTTRT3)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2301MZTTRT3)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOLL2301MZTTRT3)}
+  ),  
+  cbind.data.frame(
+    year=rep(2023,each=length(P_CERES$Day)),"sim_Day"=P_CERES$Day,"obs_Day"=P_CERES$Day1,"TRNO"=rep("75P",each=length(P_CERES$Day)),
+    #sim#DAP7523S
+    "sim_VegPconc"  = P_CERES$VegPconcDAP7523S   ,
+    "sim_ShellPconc"= P_CERES$ShellPconcDAP7523S ,
+    "sim_SeedPconc" = P_CERES$SeedPconcDAP7523S  ,
+    "sim_PlantPconc"= P_CERES$PlantPconcDAP7523S ,
+    "sim_VegPkgha"  = P_CERES$VegPkghaDAP7523S   ,
+    "sim_ShellPkgha"= P_CERES$ShellPkghaDAP7523S ,
+    "sim_SeedPkgha" = P_CERES$SeedPkghaDAP7523S  ,
+    #"sim_PlantPkgha"= P_CERES$PlantPkghaDAP7523S ,#
+    "sim_OptshootP" = P_CERES$OptshootPDAP7523S ,
+    #obs#UHOL2301MZTTRT4                                   ,
+    "obs_VegPconc"  = if(length(P_CERES$VegPconcUHOL2301MZTTRT4)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPconcUHOL2301MZTTRT4)},
+    "obs_ShellPconc"= if(length(P_CERES$ShellPconcUHOL2301MZTTRT4)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$ShellPconcUHOL2301MZTTRT4)},
+    "obs_SeedPconc" = if(length(P_CERES$SeedPconcUHOL2301MZTTRT4)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPconcUHOL2301MZTTRT4)},
+    "obs_PlantPconc"= if(length(P_CERES$PlantPconcUHOL2301MZTTRT4)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPconcUHOL2301MZTTRT4)},
+    "obs_VegPkgha"  = if(length(P_CERES$VegPkghaUHOL2301MZTTRT4)==0)  {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$VegPkghaUHOL2301MZTTRT4)},
+    "obs_ShellPkgha"= if(length(P_CERES$shellPkghaUHOL2301MZTTRT4)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$shellPkghaUHOL2301MZTTRT4)},
+    "obs_SeedPkgha" = if(length(P_CERES$SeedPkghaUHOL2301MZTTRT4)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$SeedPkghaUHOL2301MZTTRT4)},
+    #"obs_PlantPkgha"= if(length(P_CERES$PlantPkghaUHOL2301MZTTRT4)==0){print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$PlantPkghaUHOL2301MZTTRT4)},
+    "obs_OptshootP" = if(length(P_CERES$OptshootPUHOL2301MZTTRT4)==0) {print(rep(NA,each=length(P_CERES$Day)))}else{print(P_CERES$OptshootPUHOLL2301MZTTRT4)}
+  )
+)
+
+str(P_MAIS)
+P_MAIS$obs_ShellPkgha<-as.numeric(P_MAIS$obs_ShellPkgha)
+P_MAIS$year<-as.character(P_MAIS$year)
+P_MAIS$interaction <- interaction(P_MAIS$year, P_MAIS$TRNO)
+P_MAIS$interaction<-gsub("[.]", ", ",P_MAIS$interaction) # replace "." with "" using gsub() in colnames
+
+#-----2) Data set for P var. error bar------
+Pcme1<-read.csv("090425dssat_results_CERES_P_error_bar.csv")
+Pcme<-Pcme1
+colnames(Pcme)
+colnames(Pcme)<-gsub("[.]", "",colnames(Pcme)) # replace "." with "" using gsub() in colnames
+colnames(Pcme)
+ncol(Pcme)
+Pcme$Day==Pcme$Day1
+
+Pcmeb<-rbind.data.frame(
+  cbind.data.frame(
+    #Day
+    year=rep(2020,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("0P",each=length(Pcme$Day)),
+    #sim#Control20Y
+    "sim_VegPconc"  = Pcme$VegPconcControl20Y   ,
+    "sim_ShellPconc"= Pcme$ShellPconcControl20Y ,
+    "sim_SeedPconc" = Pcme$SeedPconcControl20Y  ,
+    "sim_PlantPconc"= Pcme$PlantPconcControl20Y ,
+    "sim_VegPkgha"  = Pcme$VegPkghaControl20Y   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaControl20Y ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaControl20Y  ,
+    ##"sim_PlantPkgha"= Pcme$PlantPkghaControl20Y ,
+    "sim_OptshootP"= Pcme$OptshootPControl20Y ,
+    #obs#UHOL2010MZTTRT1                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2010MZTTRT1)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2010MZTTRT1)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2010MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2010MZTTRT1)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2010MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2010MZTTRT1)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2010MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2010MZTTRT1)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2010MZTTRT1)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2010MZTTRT1)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2010MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2010MZTTRT1)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2010MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2010MZTTRT1)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2010MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2010MZTTRT1)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2010MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOL2010MZTTRT1)}
+    
+  ),
+  cbind.data.frame(
+    year=rep(2020,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("85P",each=length(Pcme$Day)),
+    #sim#DAP85placement20Y
+    "sim_VegPconc"  = Pcme$VegPconcDAP85placement20Y   ,
+    "sim_ShellPconc"= Pcme$ShellPconcDAP85placement20Y ,
+    "sim_SeedPconc" = Pcme$SeedPconcDAP85placement20Y  ,
+    "sim_PlantPconc"= Pcme$PlantPconcDAP85placement20Y ,
+    "sim_VegPkgha"  = Pcme$VegPkghaDAP85placement20Y   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaDAP85placement20Y ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaDAP85placement20Y  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaDAP85placement20Y ,
+    "sim_OptshootP"= Pcme$OptshootPDAP85placement20Y ,
+    
+    #obs#UHOL2010MZTTRT3                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2010MZTTRT3)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2010MZTTRT3)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2010MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2010MZTTRT3)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2010MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2010MZTTRT3)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2010MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2010MZTTRT3)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2010MZTTRT3)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2010MZTTRT3)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2010MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2010MZTTRT3)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2010MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2010MZTTRT3)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2010MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2010MZTTRT3)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2010MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOL2010MZTTRT3)}
+  ),
+  cbind.data.frame(
+    year=rep(2021,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("0P",each=length(Pcme$Day)),
+    #sim#Control21Y
+    "sim_VegPconc"  = Pcme$VegPconcControl21Y   ,
+    "sim_ShellPconc"= Pcme$ShellPconcControl21Y ,
+    "sim_SeedPconc" = Pcme$SeedPconcControl21Y  ,
+    "sim_PlantPconc"= Pcme$PlantPconcControl21Y ,
+    "sim_VegPkgha"  = Pcme$VegPkghaControl21Y   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaControl21Y ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaControl21Y  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaControl21Y ,
+    "sim_OptshootP"= Pcme$OptshootPControl21Y ,
+    #obs#UHOL2110MZTTRT1                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2110MZTTRT1)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2110MZTTRT1)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2110MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2110MZTTRT1)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2110MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2110MZTTRT1)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2110MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2110MZTTRT1)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2110MZTTRT1)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2110MZTTRT1)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2110MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2110MZTTRT1)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2110MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2110MZTTRT1)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2110MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2110MZTTRT1)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2110MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOL2110MZTTRT1)}
+  ),
+  cbind.data.frame(
+    year=rep(2021,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("85P",each=length(Pcme$Day)),
+    #sim#DAP85placement21Y
+    "sim_VegPconc"  = Pcme$VegPconcDAP85placement21Y   ,
+    "sim_ShellPconc"= Pcme$ShellPconcDAP85placement21Y ,
+    "sim_SeedPconc" = Pcme$SeedPconcDAP85placement21Y  ,
+    "sim_PlantPconc"= Pcme$PlantPconcDAP85placement21Y ,
+    "sim_VegPkgha"  = Pcme$VegPkghaDAP85placement21Y   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaDAP85placement21Y ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaDAP85placement21Y  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaDAP85placement21Y ,
+    "sim_OptshootP" = Pcme$OptshootPDAP85placement21Y ,
+    #obs#UHOL2110MZTTRT3                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2110MZTTRT3)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2110MZTTRT3)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2110MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2110MZTTRT3)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2110MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2110MZTTRT3)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2110MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2110MZTTRT3)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2110MZTTRT3)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2110MZTTRT3)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2110MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2110MZTTRT3)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2110MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2110MZTTRT3)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2110MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2110MZTTRT3)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2110MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOL2110MZTTRT3)}
+  ),
+  cbind.data.frame(
+    year=rep(2022,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("0P",each=length(Pcme$Day)),
+    #sim#DAP022S
+    "sim_VegPconc"  = Pcme$VegPconcDAP022S   ,
+    "sim_ShellPconc"= Pcme$ShellPconcDAP022S ,
+    "sim_SeedPconc" = Pcme$SeedPconcDAP022S  ,
+    "sim_PlantPconc"= Pcme$PlantPconcDAP022S ,
+    "sim_VegPkgha"  = Pcme$VegPkghaDAP022S   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaDAP022S ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaDAP022S  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaDAP022S ,
+    "sim_OptshootP" = Pcme$OptshootPDAP022S ,
+    #obs#UHOL2210MZTTRT1                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2210MZTTRT1)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2210MZTTRT1)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2210MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2210MZTTRT1)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2210MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2210MZTTRT1)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2210MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2210MZTTRT1)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2210MZTTRT1)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2210MZTTRT1)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2210MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2210MZTTRT1)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2210MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2210MZTTRT1)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2210MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2210MZTTRT1)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2210MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOLL2210MZTTRT1)}
+  ),
+  cbind.data.frame(
+    year=rep(2022,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("25P",each=length(Pcme$Day)),
+    #sim#DAP2522S
+    "sim_VegPconc"  = Pcme$VegPconcDAP2522S   ,
+    "sim_ShellPconc"= Pcme$ShellPconcDAP2522S ,
+    "sim_SeedPconc" = Pcme$SeedPconcDAP2522S  ,
+    "sim_PlantPconc"= Pcme$PlantPconcDAP2522S ,
+    "sim_VegPkgha"  = Pcme$VegPkghaDAP2522S   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaDAP2522S ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaDAP2522S  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaDAP2522S ,
+    "sim_OptshootP" = Pcme$OptshootPDAP2522S ,
+    #obs#UHOL2210MZTTRT2                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2210MZTTRT2)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2210MZTTRT2)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2210MZTTRT2)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2210MZTTRT2)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2210MZTTRT2)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2210MZTTRT2)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2210MZTTRT2)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2210MZTTRT2)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2210MZTTRT2)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2210MZTTRT2)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2210MZTTRT2)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2210MZTTRT2)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2210MZTTRT2)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2210MZTTRT2)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2210MZTTRT2)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2210MZTTRT2)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2210MZTTRT2)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOLL2210MZTTRT2)}
+  ),
+  cbind.data.frame(
+    year=rep(2022,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("50P",each=length(Pcme$Day)),
+    #sim#DAP5022S
+    "sim_VegPconc"  = Pcme$VegPconcDAP5022S   ,
+    "sim_ShellPconc"= Pcme$ShellPconcDAP5022S ,
+    "sim_SeedPconc" = Pcme$SeedPconcDAP5022S  ,
+    "sim_PlantPconc"= Pcme$PlantPconcDAP5022S ,
+    "sim_VegPkgha"  = Pcme$VegPkghaDAP5022S   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaDAP5022S ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaDAP5022S  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaDAP5022S ,
+    "sim_OptshootP" = Pcme$OptshootPDAP5022S ,
+    #obs#UHOL2210MZTTRT3                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2210MZTTRT3)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2210MZTTRT3)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2210MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2210MZTTRT3)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2210MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2210MZTTRT3)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2210MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2210MZTTRT3)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2210MZTTRT3)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2210MZTTRT3)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2210MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2210MZTTRT3)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2210MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2210MZTTRT3)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2210MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2210MZTTRT3)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2210MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOLL2210MZTTRT3)}
+  ),
+  cbind.data.frame(
+    year=rep(2022,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("75P",each=length(Pcme$Day)),
+    #sim#DAP7522S
+    "sim_VegPconc"  = Pcme$VegPconcDAP7522S   ,
+    "sim_ShellPconc"= Pcme$ShellPconcDAP7522S ,
+    "sim_SeedPconc" = Pcme$SeedPconcDAP7522S  ,
+    "sim_PlantPconc"= Pcme$PlantPconcDAP7522S ,
+    "sim_VegPkgha"  = Pcme$VegPkghaDAP7522S   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaDAP7522S ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaDAP7522S  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaDAP7522S ,
+    "sim_OptshootP" = Pcme$OptshootPDAP7522S ,
+    #obs#UHOL2210MZTTRT4                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2210MZTTRT4)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2210MZTTRT4)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2210MZTTRT4)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2210MZTTRT4)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2210MZTTRT4)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2210MZTTRT4)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2210MZTTRT4)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2210MZTTRT4)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2210MZTTRT4)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2210MZTTRT4)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2210MZTTRT4)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2210MZTTRT4)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2210MZTTRT4)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2210MZTTRT4)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2210MZTTRT4)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2210MZTTRT4)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2210MZTTRT4)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOLL2210MZTTRT4)}
+  ),
+  cbind.data.frame(
+    year=rep(2023,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("0P",each=length(Pcme$Day)),
+    #sim#DAP023S
+    "sim_VegPconc"  = Pcme$VegPconcDAP023S   ,
+    "sim_ShellPconc"= Pcme$ShellPconcDAP023S ,
+    "sim_SeedPconc" = Pcme$SeedPconcDAP023S  ,
+    "sim_PlantPconc"= Pcme$PlantPconcDAP023S ,
+    "sim_VegPkgha"  = Pcme$VegPkghaDAP023S   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaDAP023S ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaDAP023S  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaDAP023S ,
+    "sim_OptshootP" = Pcme$OptshootPDAP023S ,
+    #obs#UHOL2310MZTTRT1                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2310MZTTRT1)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2310MZTTRT1)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2310MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2310MZTTRT1)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2310MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2310MZTTRT1)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2310MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2310MZTTRT1)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2310MZTTRT1)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2310MZTTRT1)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2310MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2310MZTTRT1)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2310MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2310MZTTRT1)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2310MZTTRT1)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2310MZTTRT1)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2310MZTTRT1)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOLL2310MZTTRT1)}
+  ),
+  cbind.data.frame(
+    year=rep(2023,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("25P",each=length(Pcme$Day)),
+    #sim#DAP2523S
+    "sim_VegPconc"  = Pcme$VegPconcDAP2523S   ,
+    "sim_ShellPconc"= Pcme$ShellPconcDAP2523S ,
+    "sim_SeedPconc" = Pcme$SeedPconcDAP2523S  ,
+    "sim_PlantPconc"= Pcme$PlantPconcDAP2523S ,
+    "sim_VegPkgha"  = Pcme$VegPkghaDAP2523S   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaDAP2523S ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaDAP2523S  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaDAP2523S ,
+    "sim_OptshootP" = Pcme$OptshootPDAP2523S ,
+    
+    #obs#UHOL2310MZTTRT2                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2310MZTTRT2)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2310MZTTRT2)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2310MZTTRT2)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2310MZTTRT2)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2310MZTTRT2)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2310MZTTRT2)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2310MZTTRT2)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2310MZTTRT2)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2310MZTTRT2)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2310MZTTRT2)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2310MZTTRT2)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2310MZTTRT2)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2310MZTTRT2)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2310MZTTRT2)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2310MZTTRT2)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2310MZTTRT2)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2310MZTTRT2)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOLL2310MZTTRT2)}
+  ),
+  cbind.data.frame(
+    year=rep(2023,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("50P",each=length(Pcme$Day)),
+    #sim#DAP5023S
+    "sim_VegPconc"  = Pcme$VegPconcDAP5023S   ,
+    "sim_ShellPconc"= Pcme$ShellPconcDAP5023S ,
+    "sim_SeedPconc" = Pcme$SeedPconcDAP5023S  ,
+    "sim_PlantPconc"= Pcme$PlantPconcDAP5023S ,
+    "sim_VegPkgha"  = Pcme$VegPkghaDAP5023S   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaDAP5023S ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaDAP5023S  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaDAP5023S ,
+    "sim_OptshootP" = Pcme$OptshootPDAP5023S ,
+    #obs#UHOL2310MZTTRT3                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2310MZTTRT3)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2310MZTTRT3)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2310MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2310MZTTRT3)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2310MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2310MZTTRT3)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2310MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2310MZTTRT3)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2310MZTTRT3)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2310MZTTRT3)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2310MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2310MZTTRT3)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2310MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2310MZTTRT3)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2310MZTTRT3)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2310MZTTRT3)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2310MZTTRT3)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOLL2310MZTTRT3)}
+  ),  
+  cbind.data.frame(
+    year=rep(2023,each=length(Pcme$Day)),"sim_Day"=Pcme$Day,"obs_Day"=Pcme$Day1,"TRNO"=rep("75P",each=length(Pcme$Day)),
+    #sim#DAP7523S
+    "sim_VegPconc"  = Pcme$VegPconcDAP7523S   ,
+    "sim_ShellPconc"= Pcme$ShellPconcDAP7523S ,
+    "sim_SeedPconc" = Pcme$SeedPconcDAP7523S  ,
+    "sim_PlantPconc"= Pcme$PlantPconcDAP7523S ,
+    "sim_VegPkgha"  = Pcme$VegPkghaDAP7523S   ,
+    "sim_ShellPkgha"= Pcme$ShellPkghaDAP7523S ,
+    "sim_SeedPkgha" = Pcme$SeedPkghaDAP7523S  ,
+    #"sim_PlantPkgha"= Pcme$PlantPkghaDAP7523S ,#
+    "sim_OptshootP" = Pcme$OptshootPDAP7523S ,
+    #obs#UHOL2310MZTTRT4                                   ,
+    "obs_VegPconc"  = if(length(Pcme$VegPconcUHOL2310MZTTRT4)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPconcUHOL2310MZTTRT4)},
+    "obs_ShellPconc"= if(length(Pcme$ShellPconcUHOL2310MZTTRT4)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$ShellPconcUHOL2310MZTTRT4)},
+    "obs_SeedPconc" = if(length(Pcme$SeedPconcUHOL2310MZTTRT4)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPconcUHOL2310MZTTRT4)},
+    "obs_PlantPconc"= if(length(Pcme$PlantPconcUHOL2310MZTTRT4)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPconcUHOL2310MZTTRT4)},
+    "obs_VegPkgha"  = if(length(Pcme$VegPkghaUHOL2310MZTTRT4)==0)  {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$VegPkghaUHOL2310MZTTRT4)},
+    "obs_ShellPkgha"= if(length(Pcme$shellPkghaUHOL2310MZTTRT4)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$shellPkghaUHOL2310MZTTRT4)},
+    "obs_SeedPkgha" = if(length(Pcme$SeedPkghaUHOL2310MZTTRT4)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$SeedPkghaUHOL2310MZTTRT4)},
+    #"obs_PlantPkgha"= if(length(Pcme$PlantPkghaUHOL2310MZTTRT4)==0){print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$PlantPkghaUHOL2310MZTTRT4)},
+    "obs_OptshootP" = if(length(Pcme$OptshootPUHOL2310MZTTRT4)==0) {print(rep(NA,each=length(Pcme$Day)))}else{print(Pcme$OptshootPUHOLL2310MZTTRT4)}
+  )
+)
+
+str(Pcmeb)
+Pcmeb$obs_ShellPkgha<-as.numeric(Pcmeb$obs_ShellPkgha)
+Pcmeb$year<-as.character(Pcmeb$year)
+Pcmeb$interaction <- interaction(Pcmeb$year, Pcmeb$TRNO)
+Pcmeb$interaction<-gsub("[.]", ", ",Pcmeb$interaction) # replace "." with "" using gsub() in colnames
+Pcmeb$year<-as.character(Pcmeb$year)
+Pcmeb$interaction <- interaction(Pcmeb$year, Pcmeb$TRNO)
+str(Pcmeb)
+
+Pcmeb_VegPconc2<- Pcmeb %>%filter(!is.na(obs_VegPconc))
+Pcmeb_VegPconc<-Pcmeb_VegPconc2
+summary_stats_VegPconc <- Pcmeb_VegPconc %>%  group_by(year, obs_Day,TRNO) %>%
+  summarize(
+    mean_obs_VegPconc = mean(obs_VegPconc, na.rm = TRUE),
+    sd_obs_VegPconc = sd(obs_VegPconc, na.rm = TRUE),
+    n_obs_VegPconc = n(),
+    se_obs_VegPconc = sd_obs_VegPconc / sqrt(n_obs_VegPconc)
+  ) %>%
+  ungroup()
+
+Pcmeb_VegPkgha2<- Pcmeb %>%filter(!is.na(obs_VegPkgha))
+Pcmeb_VegPkgha<-Pcmeb_VegPkgha2
+summary_stats_VegPkgha <- Pcmeb_VegPkgha %>%  group_by(year, obs_Day,TRNO) %>%
+  summarize(
+    mean_obs_VegPkgha = mean(obs_VegPkgha, na.rm = TRUE),
+    sd_obs_VegPkgha = sd(obs_VegPkgha, na.rm = TRUE),
+    n_obs_VegPkgha = n(),
+    se_obs_VegPkgha = sd_obs_VegPkgha / sqrt(n_obs_VegPkgha)
+  ) %>%
+  ungroup()
+
+#adding interactions
+summary_stats_VegPconc$interaction <- interaction(summary_stats_VegPconc$year, summary_stats_VegPconc$TRNO)
+summary_stats_VegPconc$interaction<-gsub("[.]", ", ",summary_stats_VegPconc$interaction) # replace "." with "" using gsub() in colnames
+
+summary_stats_VegPkgha$interaction <- interaction(summary_stats_VegPkgha$year, summary_stats_VegPkgha$TRNO)
+summary_stats_VegPkgha$interaction<-gsub("[.]", ", ",summary_stats_VegPkgha$interaction) # replace "." with "" using gsub() in colnames
+
+#---(a) P concentration, (b) P uptake, and (c) dry weight of shoot (leaf + stem)----- 
+#---Shoot P conc.(a) 75 P 2022&2023 and (b) 0, 25, and 50 P 2023 for calibration---
+#-----1). VegPconc------
+#------1.Calibrated data: only P75 in 2022 2023-----
+VegPconc_P75_CERES<-    ggplot(P_MAIS[(P_MAIS$year == 2022 | P_MAIS$year == 2023) & P_MAIS$TRNO == "75P" & !is.na(P_MAIS$sim_VegPconc), ], 
+                               aes(x=sim_Day, y=sim_VegPconc)) + geom_line(size=0.5, aes(color= interaction))+
+  geom_point(data = P_MAIS[(P_MAIS$year == 2022 | P_MAIS$year == 2023) & P_MAIS$TRNO == "75P", ], 
+             aes(x = obs_Day,y= obs_VegPconc,color= interaction),shape=17,size=3)+
+  xlim( 0, 150 )+ ylim( 0, 0.5 )+ ylab("Shoot P concentration (%)")+xlab("Days after sowing")+
+  #labs(colour = "Treatment", title = "VegPconc of P75") + # Adjusted for clarity
+  scale_color_manual(values = c("2022, 75P" = "#CD9600", "2023, 75P" = "#00A9FF")) +
+  scale_shape_manual(values = c("2022, 75P" = 15, "2023, 75P" = 16)) +
+  
+  guides(shape = FALSE)+ apatheme+theme(legend.position = c(0.75, 0.8),legend.text = element_text(size=14),
+                                        legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data=summary_stats_VegPconc[(summary_stats_VegPconc$year == 2022 | summary_stats_VegPconc$year == 2023) & summary_stats_VegPconc$TRNO == "75P", ], 
+    aes(
+      x = obs_Day,
+      y = mean_obs_VegPconc, # Map y to mean_obs_VegPconc
+      ymin = mean_obs_VegPconc - se_obs_VegPconc,
+      ymax = mean_obs_VegPconc + se_obs_VegPconc,
+      color=interaction
+    ),
+    width = 6,
+    position = position_dodge(0.2)
+  );VegPconc_P75_CERES
+
+#-----1.Calibration: P0 P25 P 50 2023-----
+VegPconc_2023<-ggplot(P_MAIS[P_MAIS$year == 2023 & P_MAIS$TRNO != "75P" & !is.na(P_MAIS$sim_VegPconc), ], 
+                      aes(x = sim_Day, y = sim_VegPconc, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = P_MAIS[P_MAIS$year == 2023 & P_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_VegPconc, group = TRNO, col = TRNO, shape=TRNO), size = 3) +
+  xlim( 0, 150 )+ ylim( 0, 0.5 )+ ylab("Shoot P concentration (%)")+xlab("Days after sowing")+
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  #    labs(colour = "Treatment", title = "VegPconc Measurements in 2023") + # Adjusted for clarity
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = c(0.7,0.9),legend.text = element_text(size = 14),
+        legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data = summary_stats_VegPconc[summary_stats_VegPconc$year == 2023 & summary_stats_VegPconc$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_VegPconc, # Map y to mean_obs_VegPconc
+      ymin = mean_obs_VegPconc - se_obs_VegPconc,
+      ymax = mean_obs_VegPconc + se_obs_VegPconc,
+      color=TRNO
+    ),
+    width = 6,
+    position = position_dodge(0.2)
+  );VegPconc_2023
+
+#P fig1 75P and 2023
+VegPconc_P75_CERES1<-VegPconc_P75_CERES+  annotate("text", x = -Inf, y = Inf, label = "a. 2022 & 2023", hjust = -0.1, vjust = 1.1, size = 8, family = "Times New Roman");VegPconc_P75_CERES1
+VegPconc_20231<-VegPconc_2023+  annotate("text", x = -Inf, y = Inf, label = "b. 2023", hjust =-0.1, vjust = 1.1, size = 8, family = "Times New Roman");VegPconc_20231
+
+fig7<-VegPconc_P75_CERES1+VegPconc_20231+ plot_layout(ncol = 2);fig7
+ggsave("fig7calconcP.jpg",plot = fig7,path = "C:/Users/your file location",
+       scale = 1,width = 20,height = 9,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+#-----Evaluation1: P0 P25 P 50 2022-----
+VegPconc_2022<-ggplot(P_MAIS[P_MAIS$year == 2022 & P_MAIS$TRNO != "75P" & !is.na(P_MAIS$sim_VegPconc), ], 
+                      aes(x = sim_Day, y = sim_VegPconc, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = P_MAIS[P_MAIS$year == 2022 & P_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_VegPconc, group = TRNO, col = TRNO, shape=TRNO), size = 3) +
+  xlim( 0, 150 )+ ylim( 0, 0.5 )+ ylab("Shoot P concentration (%)")+xlab("Days after sowing")+
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  #    labs(colour = "Treatment", title = "VegPconc Measurements in 2022") + # Adjusted for clarity
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.text = element_text(size = 10))+
+  geom_errorbar(
+    data = summary_stats_VegPconc[summary_stats_VegPconc$year == 2022 & summary_stats_VegPconc$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_VegPconc, # Map y to mean_obs_VegPconc
+      ymin = mean_obs_VegPconc - se_obs_VegPconc,
+      ymax = mean_obs_VegPconc + se_obs_VegPconc,
+      color = TRNO # Add color here
+    ),
+    width = 6,
+    position = position_dodge(0.2)
+  );VegPconc_2022
+
+Vegwtkgha_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Vegwtkgha), ], 
+                       aes(x = sim_Day, y = sim_Vegwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Vegwtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim( 0, 150 )+ ylim( 0, 15000 )+ ylab(bquote(Shoot~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+
+  geom_errorbar(
+    data = summary_stats_Vegwtkgha[(summary_stats_Vegwtkgha$year == 2022) & summary_stats_Vegwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Vegwtkgha, # Map y to mean_obs_Vegwtkgha
+      ymin = mean_obs_Vegwtkgha - se_obs_Vegwtkgha,
+      ymax = mean_obs_Vegwtkgha + se_obs_Vegwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Vegwtkgha_2022
+
+
+VegPkgha_2022<-ggplot(P_MAIS[P_MAIS$year == 2022 & P_MAIS$TRNO != "75P" & !is.na(P_MAIS$sim_VegPkgha), ], 
+                      aes(x = sim_Day, y = sim_VegPkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = P_MAIS[P_MAIS$year == 2022 & P_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_VegPkgha, group = TRNO, col = TRNO, shape=TRNO), size = 3) +
+  xlim( 0, 150 )+ ylim( 0, 22 )+ ylab(bquote(Shoot~P~uptake~(kg~ha^-1)))+xlab("Days after sowing")+
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+theme(legend.position = "none")+
+  geom_errorbar(
+    data = summary_stats_VegPkgha[summary_stats_VegPkgha$year == 2022 & summary_stats_VegPkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_VegPkgha, # Map y to mean_obs_VegPkgha
+      ymin = mean_obs_VegPkgha - se_obs_VegPkgha,
+      ymax = mean_obs_VegPkgha + se_obs_VegPkgha,
+      color=TRNO
+    ),
+    width = 6,
+    position = position_dodge(0.2)
+  );VegPkgha_2022
+
+
+#P fig2 0, 25, 50P 2022
+VegPconc_20221<-VegPconc_2022+  annotate("text", x = -Inf, y = Inf, label = "a", hjust = -0.3, vjust = 1.1, size = 8, family = "Times New Roman");VegPconc_20221
+VegPkgha_20221<-VegPkgha_2022+  annotate("text", x = -Inf, y = Inf, label = "b", hjust =-0.3, vjust = 1.1, size = 8, family = "Times New Roman");VegPkgha_20221
+Vegwtkgha_20221<-Vegwtkgha_2022+  annotate("text", x = -Inf, y = Inf, label = "c", hjust =-0.3, vjust = 1.1, size = 8, family = "Times New Roman");Vegwtkgha_20221
+
+fig10<-VegPconc_20221+VegPkgha_20221+Vegwtkgha_20221+ plot_layout(ncol = 3);fig10
+
+ggsave("fig10_2022.jpg",plot = fig10,path = "C:/your file location",
+       scale = 1,width = 30,height = 9,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+
+#-----Evaluation2: 2020 2021-----
+VegPconc_eva_Y<-    ggplot(P_MAIS[(P_MAIS$year == 2020 | P_MAIS$year == 2021) & P_MAIS$TRNO == "0P"|P_MAIS$TRNO == "85P" & 
+                                    !is.na(P_MAIS$sim_VegPconc), ], 
+                           aes(x=sim_Day, y=sim_VegPconc)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated VegPconc"
+  geom_point(data = P_MAIS[(P_MAIS$year == 2020 | P_MAIS$year == 2021) & P_MAIS$TRNO == "0P"|P_MAIS$TRNO == "85P", ], 
+             aes(x = obs_Day,y= obs_VegPconc,color= interaction, shape=interaction, fill=interaction),size=3)+
+  xlim( 0, 150 )+ ylim( 0, 0.6 )+ ylab("Shoot P concentration (%)")+xlab("Days after sowing")+
+  scale_color_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_fill_manual(values = c("2020, 0P"= "#7CAE00" ,"2020, 85P"= "#F8766D" , "2021, 0P"= "#00BFC4" ,  "2021, 85P"= "#C77CFF" )) +
+  scale_shape_manual(values = c("2020, 0P"=  15,"2020, 85P"=  16, "2021, 0P"=  17,  "2021, 85P"=  25)) +
+  apatheme+theme(legend.position = "none",legend.text = element_text(size=14),
+                 legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'))+
+  geom_errorbar(
+    data=summary_stats_VegPconc[(summary_stats_VegPconc$year == 2020 | summary_stats_VegPconc$year == 2021) & summary_stats_VegPconc$TRNO == "0P"|summary_stats_VegPconc$TRNO == "85P",], 
+    aes(
+      x = obs_Day,
+      y = mean_obs_VegPconc, # Map y to mean_obs_VegPconc
+      ymin = mean_obs_VegPconc - se_obs_VegPconc,
+      ymax = mean_obs_VegPconc + se_obs_VegPconc,
+      color = interaction # Add color here
+    ),
+    width = 6,
+    position = position_dodge(0.2)
+  );VegPconc_eva_Y
+VegPconc_eva_Y<-VegPconc_eva_Y+theme(axis.title.y = element_text(margin = margin(t = 0, r = 15, b = 0, l = 0)))
+VegPconc_eva_Y
+
+VegPkgha_eva_Y<-    ggplot(P_MAIS[(P_MAIS$year == 2020 | P_MAIS$year == 2021) & P_MAIS$TRNO == "0P"|P_MAIS$TRNO == "85P" & 
+                                    !is.na(P_MAIS$sim_VegPkgha), ], 
+                           aes(x=sim_Day, y=sim_VegPkgha)) +# Draw two data frames in ggplot2 plot
+  geom_line(size=0.5, aes(color= interaction))+#,line="Simulated VegPkgha"
+  geom_point(data = P_MAIS[(P_MAIS$year == 2020 | P_MAIS$year == 2021) & P_MAIS$TRNO == "0P"|P_MAIS$TRNO == "85P", ], 
+             aes(x = obs_Day,y= obs_VegPkgha,color= interaction),shape=17,size=3)+
+  xlim( 0, 150 )+ ylim( 0, 40 )+ ylab(bquote(Shoot~P~uptake~(kg~ha^-1)))+xlab("Days after sowing")+
+  labs(colour = "Treatment", title = "VegPkgha Measurements in 2023") + # Adjusted for clarity
+  guides(shape = FALSE)+ apatheme+theme(legend.position = c(0.25, 0.9),legend.text = element_text(size=14),
+                                        legend.key.height= unit(0.5, 'cm'),legend.key.width= unit(1.2, 'cm'));VegPkgha_eva_Y
+VegPkgha_eva_Y<-VegPkgha_eva_Y+theme(axis.title.y = element_text(margin = margin(t = 0, r = 15, b = 0, l = 0)))
+VegPkgha_eva_Y
+
+#Vegkgha
+Vegwtkgha_2022<-ggplot(CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P" & !is.na(CERES_MAIS$sim_Vegwtkgha), ], 
+                       aes(x = sim_Day, y = sim_Vegwtkgha, group = TRNO, col = TRNO)) +
+  geom_line(size = 0.5) +
+  geom_point(data = CERES_MAIS[CERES_MAIS$year == 2022 & CERES_MAIS$TRNO != "75P", ], 
+             aes(x = obs_Day, y = obs_Vegwtkgha, group = TRNO, col = TRNO, shape=TRNO),size = 3) +
+  xlim( 0, 150 )+ ylim( 0, 15000 )+ ylab(bquote(Shoot~dry~wt.~(kg~ha^-1)))+xlab("Days after sowing")+
+  scale_color_manual(values = c("0P" = "#00BA38","25P"="#619CFF","50P"= "#F8766D")) +
+  scale_shape_manual(values = c("0P" = 15,"25P"=16,"50P"= 17)) +
+  apatheme+ # Ensure apatheme is correctly defined
+  theme(axis.title.y = element_text(size = 16),legend.position = "none",
+        legend.key.height = unit(0.5, 'cm'),
+        legend.key.width = unit(1.2, 'cm'))+
+  geom_errorbar(
+    data = summary_stats_Vegwtkgha[(summary_stats_Vegwtkgha$year == 2022) & summary_stats_Vegwtkgha$TRNO != "75P", ],
+    aes(
+      x = obs_Day,
+      y = mean_obs_Vegwtkgha, # Map y to mean_obs_Vegwtkgha
+      ymin = mean_obs_Vegwtkgha - se_obs_Vegwtkgha,
+      ymax = mean_obs_Vegwtkgha + se_obs_Vegwtkgha
+    ),
+    width = 9,
+    position = position_dodge(0.2)
+  );Vegwtkgha_2022
+
+
+
+#fig3 2020 2021
+fig11b<-LAI_20211+Leafnumber_20211+Leafwtkgha_20211 + Stemwtkgha_20211 + Topswtkgha_20211+ VegPconc_20211+plot_layout(ncol = 3);fig11b
+ggsave("fig11b_2021.jpg",plot = fig11b,path = "C:/Users/your file location",
+       scale = 1,width = 30,height = 18,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+fig10<-VegPconc_20221+VegPkgha_20221+Shootwtkgha_20221+ plot_layout(ncol = 3);fig10
+
+fig10a<-VegPconc_20221+VegPkgha_20221+Shootwtkgha_20221+ plot_layout(ncol = 1);fig10
+
+ggsave("fig10_2022.jpg",plot = fig10,path = "C:/your file location",
+       scale = 1,width = 30,height = 9,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
+
+ggsave("fig10a_2022.jpg",plot = fig10a,path = "C:/your file location",
+       scale = 1,width = 10,height = 27,units = c( "cm"),dpi = 300,limitsize = TRUE,bg = NULL)
